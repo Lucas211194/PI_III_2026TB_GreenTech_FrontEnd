@@ -1,5 +1,5 @@
 <template>
-  <PageLayout title="Importar Nota Fiscal" subtitle="Processamento automático via OCR">
+  <PageLayout title="Importar Nota Fiscal" subtitle="Envie o XML da NF-e (recomendado) ou o PDF do DANFE">
   <div class="ocr-view">
     <div class="ocr-content">
       <!-- ÁREA DE UPLOAD -->
@@ -28,14 +28,24 @@
             </p>
           </div>
 
-          <EstadoCarregamento v-else mensagem="Processando documento via OCR...">
-            <span class="subtext">Identificando produtos e valores</span>
+          <EstadoCarregamento v-else mensagem="Lendo a nota fiscal...">
+            <span class="subtext">Identificando fornecedor, produtos e valores</span>
           </EstadoCarregamento>
         </div>
       </section>
 
       <!-- RESULTADO DO PROCESSAMENTO -->
       <section v-else class="resultado-section">
+        <div :class="['aviso-leitura', ORIGENS[dadosNota.origem]?.classe]">
+          <span class="material-symbols-outlined">{{ ORIGENS[dadosNota.origem]?.icone }}</span>
+          <div>
+            <strong>{{ ORIGENS[dadosNota.origem]?.titulo }}</strong>
+            <ul v-if="dadosNota.avisos.length">
+              <li v-for="aviso in dadosNota.avisos" :key="aviso">{{ aviso }}</li>
+            </ul>
+          </div>
+        </div>
+
         <div class="card-metadados">
           <div class="meta-item">
             <span class="label">Número da NF</span>
@@ -45,9 +55,21 @@
             <span class="label">Data de Emissão</span>
             <input v-model="dadosNota.dataEmissao" type="date" class="input-inline" />
           </div>
+          <div class="meta-item">
+            <span class="label">Série</span>
+            <input v-model="dadosNota.serie" type="text" class="input-inline" />
+          </div>
+          <div class="meta-item">
+            <span class="label">CNPJ do Fornecedor</span>
+            <input v-model="dadosNota.cnpjFornecedor" type="text" class="input-inline" />
+          </div>
           <div class="meta-item full-width">
             <span class="label">Fornecedor / Emitente</span>
             <input v-model="dadosNota.fornecedor" type="text" class="input-inline" />
+          </div>
+          <div v-if="dadosNota.chaveAcesso" class="meta-item full-width">
+            <span class="label">Chave de Acesso</span>
+            <span class="chave font-mono">{{ formatarChave(dadosNota.chaveAcesso) }}</span>
           </div>
         </div>
 
@@ -71,7 +93,12 @@
               </tr>
             </thead>
             <tbody>
-              <tr v-for="(item, index) in dadosNota.itens" :key="index">
+              <tr
+              v-for="(item, index) in dadosNota.itens"
+              :key="index"
+              :class="{ 'item-conferir': item.conferir }"
+              :title="item.conferir ? 'Quantidade × valor unitário não bate com o total: confira este item' : null"
+            >
                 <td>
                   <input v-model="item.descricao" type="text" class="input-tabela" />
                 </td>
@@ -181,21 +208,40 @@ const inputArquivoRef = ref(null)
 const exibirModalConfirmacao = ref(false)
 
 const acceptFormatos = computed(() => {
-  return FEATURES.ocrImagem ? '.pdf,image/*' : '.pdf'
+  return FEATURES.ocrImagem ? '.xml,.pdf,image/*' : '.xml,.pdf'
 })
 
 const formatoInfoTexto = computed(() => {
   return FEATURES.ocrImagem
-    ? 'Formatos aceitos: PDF ou imagens (PNG, JPG)'
-    : 'Envie a NF-e em formato PDF com texto selecionável'
+    ? 'XML da NF-e, PDF do DANFE ou imagem (PNG, JPG)'
+    : 'XML da NF-e (leitura exata) ou PDF do DANFE gerado pelo emissor'
 })
 
-const dadosNota = ref({
+// Como os dados foram lidos: define o quanto o usuário precisa revisar
+const ORIGENS = {
+  xml: { titulo: 'Lido do XML da NF-e: dados exatos.', icone: 'verified', classe: 'origem-exata' },
+  danfe: { titulo: 'Lido do PDF (DANFE). Confira os dados antes de salvar.', icone: 'fact_check', classe: 'origem-conferir' },
+  texto: { titulo: 'Layout não reconhecido: leitura aproximada. Revise todos os campos.', icone: 'warning', classe: 'origem-revisar' },
+}
+
+const notaVazia = () => ({
+  origem: null,
+  chaveAcesso: null,
   numero: '',
+  serie: '',
   dataEmissao: '',
   fornecedor: '',
+  cnpjFornecedor: '',
+  valorTotal: null,
+  avisos: [],
   itens: []
 })
+
+const dadosNota = ref(notaVazia())
+
+function formatarChave(chave) {
+  return chave.replace(/(\d{4})(?=\d)/g, '$1 ')
+}
 
 function selecionarArquivo() {
   if (carregando.value) return
@@ -218,8 +264,8 @@ function tratarSelecaoArquivo(e) {
 }
 
 async function processarArquivo(arquivo) {
-  if (!FEATURES.ocrImagem && arquivo.type !== 'application/pdf') {
-    toastStore.warning('O servidor aceita apenas arquivos PDF com texto selecionável.')
+  if (!FEATURES.ocrImagem && !/\.(xml|pdf)$/i.test(arquivo.name)) {
+    toastStore.warning('Envie o XML da NF-e ou o PDF do DANFE.')
     return
   }
 
@@ -232,20 +278,26 @@ async function processarArquivo(arquivo) {
     const dados = await estoqueService.enviarOcrNota(formData)
 
     dadosNota.value = {
+      ...notaVazia(),
+      ...dados,
       numero: dados.numero || '',
+      serie: dados.serie || '',
       dataEmissao: dados.dataEmissao || '',
       fornecedor: dados.fornecedor || '',
+      cnpjFornecedor: dados.cnpjFornecedor || '',
+      avisos: dados.avisos || [],
       itens: (dados.itens || []).map((item) => ({
         descricao: item.descricao || '',
         tipo: item.tipo || 'insumo',
         quantidade: item.quantidade || 1,
         unidade: item.unidade || 'UN',
-        valor: item.valor || 0
+        valor: item.valor || 0,
+        conferir: Boolean(item.conferir)
       }))
     }
 
     dadosProcessados.value = true
-    toastStore.success('Nota fiscal processada com sucesso via OCR.')
+    toastStore.success(`Nota ${dadosNota.value.numero || ''} lida: ${dadosNota.value.itens.length} item(ns).`)
   } catch (err) {
     toastStore.error(mensagemDeErro(err, 'Falha ao processar a nota fiscal no servidor.'))
     dadosProcessados.value = false
@@ -273,12 +325,7 @@ function removerItem(index) {
 
 function descartarProcessamento() {
   dadosProcessados.value = false
-  dadosNota.value = {
-    numero: '',
-    dataEmissao: '',
-    fornecedor: '',
-    itens: []
-  }
+  dadosNota.value = notaVazia()
 }
 
 function validarDadosNota() {
@@ -318,8 +365,14 @@ function formatarMoeda(val) {
 async function confirmarGravacaoEstoque() {
   salvando.value = true
   try {
+    // Identificação da nota vai junto para o servidor barrar a mesma nota importada duas vezes
     const payload = {
+      origem: dadosNota.value.origem || 'manual',
+      chaveAcesso: dadosNota.value.chaveAcesso,
       numero: dadosNota.value.numero,
+      serie: dadosNota.value.serie,
+      cnpjFornecedor: dadosNota.value.cnpjFornecedor,
+      valorTotal: dadosNota.value.valorTotal,
       dataEmissao: dadosNota.value.dataEmissao,
       fornecedor: dadosNota.value.fornecedor,
       itens: dadosNota.value.itens.map((i) => ({
@@ -384,6 +437,45 @@ async function confirmarGravacaoEstoque() {
   font-size: 0.875rem;
   color: var(--color-text-muted);
   margin-top: 0.5rem;
+}
+
+.aviso-leitura {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+  padding: 1rem 1.25rem;
+  margin-bottom: 1.5rem;
+  border-radius: 12px;
+}
+
+.aviso-leitura ul {
+  margin: 0.4rem 0 0;
+  padding-left: 1.1rem;
+  font-size: 0.875rem;
+}
+
+.origem-exata {
+  background: var(--color-success-bg);
+  color: var(--color-success);
+}
+
+.origem-conferir {
+  background: var(--color-info-bg);
+  color: var(--color-info);
+}
+
+.origem-revisar {
+  background: var(--color-warning-bg);
+  color: var(--color-warning);
+}
+
+.chave {
+  font-size: 0.9rem;
+  letter-spacing: 0.02em;
+}
+
+.item-conferir td {
+  background: var(--color-warning-bg);
 }
 
 .card-metadados {
