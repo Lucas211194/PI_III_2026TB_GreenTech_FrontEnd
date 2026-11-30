@@ -41,9 +41,15 @@
         <span v-else>Uma perda parcial reduz a produção esperada sem encerrar o lote.</span>
       </p>
 
+      <label v-if="total || perdeTudo" class="confirmar">
+        <input v-model="confirmado" type="checkbox" />
+        <span>Confirmo que o lote <strong>{{ lote.codigo }}</strong> será encerrado como perdido</span>
+      </label>
+
       <div class="modal-actions">
         <button type="button" class="btn-outline" :disabled="salvando" @click="fechar">Cancelar</button>
-        <button type="submit" class="btn-primary" :disabled="salvando || (!total && !(quantidade > 0))">
+        <button type="submit" class="btn-primary"
+                :disabled="salvando || (!total && !(quantidade > 0)) || ((total || perdeTudo) && !confirmado)">
           <span v-if="salvando" class="spinner-sm"></span>
           Registrar perda
         </button>
@@ -72,6 +78,8 @@ const unidade = ref('UN')
 const motivo = ref('PRAGA')
 const descricao = ref('')
 const salvando = ref(false)
+// Encerrar o lote como perdido precisa de confirmação explícita (o backend também exige)
+const confirmado = ref(false)
 
 const unidadeLote = computed(() => rotuloUnidade(props.lote.unidade_producao))
 const restante = computed(() =>
@@ -93,7 +101,8 @@ async function salvar() {
   try {
     const dados = total.value
       ? { motivo: motivo.value, descricao: descricao.value, total: true }
-      : { motivo: motivo.value, descricao: descricao.value, quantidade: quantidade.value, unidade: unidade.value }
+      : { motivo: motivo.value, descricao: descricao.value, quantidade: quantidade.value, unidade: unidade.value,
+          confirmar_encerramento: perdeTudo.value && confirmado.value }
     await loteService.registrarPerda(props.lote.id, dados)
     toastStore.success(`Perda do lote ${props.lote.codigo} registrada.`)
     emit('salvo')
@@ -149,5 +158,23 @@ async function salvar() {
 .impacto.grave {
   background: rgba(211, 47, 47, 0.08);
   color: var(--color-danger);
+}
+.confirmar {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0.6rem 0.75rem;
+  margin-bottom: 1rem;
+  border: 1px solid var(--color-danger-border, var(--color-border));
+  border-radius: 10px;
+  background: var(--color-danger-bg);
+  color: var(--color-danger);
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.confirmar input {
+  margin-top: 0.2rem;
+  accent-color: var(--color-danger);
 }
 </style>

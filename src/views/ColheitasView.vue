@@ -20,7 +20,7 @@
         <button v-for="aba in ABAS" :key="aba.status" type="button" :class="['tab-btn', { active: filtros.status === aba.status }]"
                 @click="filtros.status = aba.status">
           <span class="material-symbols-outlined">{{ aba.icone }}</span>{{ aba.nome }}
-          <span v-if="aba.status === 'PENDENTE' && pendentes.length" class="contador">{{ pendentes.length }}</span>
+          <span v-if="aba.status === 'PENDENTE' && totalPendentes" class="contador">{{ totalPendentes }}</span>
         </button>
       </nav>
 
@@ -39,10 +39,35 @@
 
       <EstadoCarregamento v-if="carregando && !ordens.length" mensagem="Carregando ordens de colheita..." />
       <ErroCarregamento v-else-if="erro" :mensagem="erro" @tentar-novamente="carregar" />
-      <EstadoVazio v-else-if="!ordens.length" icone="agriculture" :titulo="vazio.titulo" :texto="vazio.texto" />
+      <EstadoVazio v-else-if="!ordens.length && !(filtros.status === 'PENDENTE' && prontosSemOrdem.length)" icone="agriculture"
+                   :titulo="vazio.titulo" :texto="vazio.texto" />
 
       <!-- PENDENTES -->
       <div v-else-if="filtros.status === 'PENDENTE'" class="ordens-grid">
+        <!-- Lotes que chegaram à data prevista e ninguém começou a colher (a ordem abre na primeira colheita) -->
+        <article v-for="l in prontosSemOrdem" :key="`lote-${l.id}`" class="ordem-card" :style="{ '--cor': categoriaDe(l.categoria).cor }">
+          <header>
+            <div>
+              <h4>{{ l.cultura_nome }}</h4>
+              <small>{{ l.codigo }} · mesa {{ l.mesa }} · {{ l.estufa_nome }}</small>
+            </div>
+            <span :class="['badge', prazo({ data_prevista: l.data_prevista_colheita }).classe]">
+              {{ prazo({ data_prevista: l.data_prevista_colheita }).texto }}
+            </span>
+          </header>
+          <div class="progresso">
+            <div class="linha">
+              <span>Esperado {{ formatarQuantidade(l.expectativa_ajustada ?? l.expectativa_producao) }} {{ rotuloUnidade(l.unidade_producao) }}</span>
+            </div>
+            <small>Nenhuma colheita ainda · prevista para {{ formatarData(l.data_prevista_colheita) }}</small>
+          </div>
+          <footer>
+            <button type="button" class="btn-primary btn-pequeno" @click="abrirColheita(l.id)">
+              <span class="material-symbols-outlined">agriculture</span>Colher
+            </button>
+          </footer>
+        </article>
+
         <article v-for="o in ordens" :key="o.id" class="ordem-card" :style="{ '--cor': categoriaDe(o.categoria).cor }">
           <header>
             <div>
@@ -223,8 +248,16 @@ const ordemPorLote = computed(() => Object.fromEntries(pendentes.value.map((o) =
 const opcoesDeColheita = computed(() =>
   lotesEmCultivo.value.map((l) => alvoDeLote(l, culturaPorId.value[l.cultura_id], ordemPorLote.value[l.id])))
 
+// Lote na data (status calculado "PR") sem ordem: aparece para colher; a ordem só abre quando alguém colhe
+const prontosSemOrdem = computed(() => lotesEmCultivo.value.filter((l) => l.status === 'PR' && !ordemPorLote.value[l.id]
+  && (!filtros.cultura || String(l.cultura_id) === filtros.cultura)
+  && (!filtros.inicio || l.data_prevista_colheita >= filtros.inicio)
+  && (!filtros.fim || l.data_prevista_colheita <= filtros.fim)))
+const totalPendentes = computed(() => pendentes.value.length
+  + lotesEmCultivo.value.filter((l) => l.status === 'PR' && !ordemPorLote.value[l.id]).length)
+
 const vazio = computed(() => ({
-  PENDENTE: { titulo: 'Nenhuma colheita pendente', texto: 'Quando um lote chega à data prevista, a ordem de colheita aparece aqui.' },
+  PENDENTE: { titulo: 'Nenhuma colheita pendente', texto: 'Quando um lote chega à data prevista, ele aparece aqui para colher.' },
   REALIZADA: { titulo: 'Nenhuma colheita encerrada', texto: 'Encerre uma ordem para ver aqui o colhido e a perda calculada.' },
   CANCELADA: { titulo: 'Nenhuma ordem cancelada', texto: '' },
 }[filtros.status]))
@@ -237,11 +270,13 @@ function somaPorUnidade(lista, campo) {
 }
 
 const kpis = computed(() => {
+  const semOrdem = lotesEmCultivo.value.filter((l) => l.status === 'PR' && !ordemPorLote.value[l.id])
   const atrasadas = pendentes.value.filter((o) => diasAte(o.data_prevista) < 0).length
+    + semOrdem.filter((l) => diasAte(l.data_prevista_colheita) < 0).length
   const esperado = realizadas.value.reduce((s, o) => s + parseNumero(o.esperado), 0)
   const perda = realizadas.value.reduce((s, o) => s + parseNumero(o.perda), 0)
   return [
-    { rotulo: 'Colheitas pendentes', icone: 'pending_actions', valor: pendentes.value.length,
+    { rotulo: 'Colheitas pendentes', icone: 'pending_actions', valor: totalPendentes.value,
       detalhe: atrasadas ? `${atrasadas} ${atrasadas === 1 ? 'atrasada' : 'atrasadas'}` : 'nenhuma atrasada', classe: atrasadas ? 'kpi-alerta' : '' },
     { rotulo: 'Em andamento', icone: 'agriculture', valor: somaPorUnidade(pendentes.value, 'colhido_ate_agora'),
       detalhe: 'já colhido nas ordens abertas' },

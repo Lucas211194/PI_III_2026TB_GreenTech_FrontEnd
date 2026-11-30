@@ -28,6 +28,18 @@
         </div>
       </div>
 
+      <!-- Os que voltaram à faixa continuam abertos até alguém confirmar -->
+      <div v-if="normalizados.length" class="aviso-normalizados">
+        <span class="material-symbols-outlined">task_alt</span>
+        <span>
+          {{ normalizados.length }} {{ normalizados.length === 1 ? 'alerta voltou' : 'alertas voltaram' }} ao normal
+          pelas leituras seguintes. Confira e resolva.
+        </span>
+        <button type="button" class="btn-outline btn-pequeno" :disabled="resolvendoTodos" @click="resolverNormalizados">
+          {{ resolvendoTodos ? 'Resolvendo...' : 'Resolver os normalizados' }}
+        </button>
+      </div>
+
       <!-- CARREGANDO -->
       <EstadoCarregamento v-if="carregando && alertas.length === 0" mensagem="Carregando alertas..." />
 
@@ -43,7 +55,7 @@
         <div
           v-for="alerta in alertasFiltrados"
           :key="alerta.id"
-          :class="['card-alerta', `gravidade-${alerta.gravidade}`]"
+          :class="['card-alerta', `gravidade-${alerta.gravidade}`, { normalizado: alerta.normalizadoEm }]"
         >
           <div class="alerta-icone-wrapper">
             <span class="material-symbols-outlined icone-alerta">
@@ -60,6 +72,10 @@
               <span class="alerta-hora font-mono">{{ formatarDataHora(alerta.dataHora, { ano: false }) }}</span>
             </div>
 
+            <p v-if="alerta.normalizadoEm" class="alerta-normalizado">
+              <span class="material-symbols-outlined">check_circle</span>
+              Voltou ao normal em {{ formatarDataHora(alerta.normalizadoEm, { ano: false }) }}
+            </p>
             <p class="alerta-mensagem">{{ alerta.mensagem }}</p>
 
             <p v-if="alerta.acaoSugerida" class="alerta-acao">
@@ -120,6 +136,19 @@ const intervaloTimer = ref(null)
 // Alertas gerados e salvos pelo back-end a partir das leituras dos sensores
 const alertas = ref([])
 const resolvendoId = ref(null)
+const resolvendoTodos = ref(false)
+const normalizados = computed(() => alertas.value.filter((a) => a.normalizadoEm))
+
+async function resolverNormalizados() {
+  resolvendoTodos.value = true
+  const lista = [...normalizados.value]
+  const resultados = await Promise.allSettled(lista.map((a) => alertaService.resolver(a.id)))
+  const ok = lista.filter((_, i) => resultados[i].status === 'fulfilled').map((a) => a.id)
+  alertas.value = alertas.value.filter((a) => !ok.includes(a.id))
+  if (ok.length) toastStore.success(`${ok.length} ${ok.length === 1 ? 'alerta resolvido' : 'alertas resolvidos'}.`)
+  if (ok.length < lista.length) toastStore.error('Alguns alertas não puderam ser resolvidos.')
+  resolvendoTodos.value = false
+}
 
 const filtroGravidade = ref('')
 const filtroParametro = ref('')
@@ -387,5 +416,47 @@ onUnmounted(() => {
     width: 100%;
     justify-content: center;
   }
+}
+.aviso-normalizados {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  padding: 0.75rem 1rem;
+  margin-bottom: 1rem;
+  border-radius: 12px;
+  background: var(--color-success-bg);
+  color: var(--color-success);
+  font-size: 0.9rem;
+}
+
+.aviso-normalizados button {
+  margin-left: auto;
+}
+
+.btn-pequeno {
+  padding: 0.35rem 0.8rem;
+  font-size: 0.85rem;
+}
+
+.alerta-normalizado {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin: 0 0 0.4rem;
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  background: var(--color-success-bg);
+  color: var(--color-success);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.alerta-normalizado .material-symbols-outlined {
+  font-size: 1rem;
+}
+
+.card-alerta.normalizado {
+  opacity: 0.8;
 }
 </style>
