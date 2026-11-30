@@ -62,6 +62,18 @@ export const loteService = {
     return res.data
   },
 
+  /** Previsão de colheita por semana e cultura (com faixa provável). params: { semanas, cultura } */
+  async previsaoSafra(params) {
+    const res = await apiClient.get('/producao/previsao-safra/', { params })
+    return res.data
+  },
+
+  /** "O cliente quer X para tal dia": params { cultura, quantidade, data, unidade_venda } */
+  async disponibilidade(params) {
+    const res = await apiClient.get('/producao/disponibilidade/', { params })
+    return res.data
+  },
+
   async capacidade() {
     const res = await apiClient.get('/estrutura/capacidade/')
     return res.data

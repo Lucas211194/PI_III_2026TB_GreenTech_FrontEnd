@@ -7,37 +7,14 @@
     <section class="dashboard-content">
 
       <div class="kpi-grid">
-        <div class="sensor-card kpi-card">
-          <div class="kpi-icon" style="background: rgba(2, 136, 209, 0.1); color: #0288d1;"><span class="material-symbols-outlined">view_in_ar</span></div>
-          <div class="kpi-data">
-            <h3>{{ estufas.length }}</h3>
-            <p>Estufas Ativas</p>
-          </div>
-        </div>
-
-        <div class="sensor-card kpi-card">
-          <div class="kpi-icon" style="background: rgba(230, 81, 0, 0.1); color: #e65100;"><span class="material-symbols-outlined">layers</span></div>
-          <div class="kpi-data">
-            <h3>{{ mesasOcupadas }} / {{ mesasDeEstufa.length }}</h3>
-            <p>Mesas Ocupadas</p>
-          </div>
-        </div>
-
-        <div class="sensor-card kpi-card">
-          <div class="kpi-icon" style="background: rgba(76, 175, 80, 0.1); color: var(--primary-green);"><span class="material-symbols-outlined">psychiatry</span></div>
-          <div class="kpi-data">
-            <h3>{{ lotesAtivos }}</h3>
-            <p>Lotes em Cultivo</p>
-          </div>
-        </div>
-
-        <router-link to="/alertas" class="sensor-card kpi-card kpi-link">
-          <div class="kpi-icon" :style="alertasCriticos > 0 ? 'background: rgba(211, 47, 47, 0.1); color: #c62828;' : 'background: rgba(76, 175, 80, 0.1); color: var(--primary-green);'">
-            <span class="material-symbols-outlined">warning</span>
+        <router-link v-for="kpi in kpis" :key="kpi.rotulo" :to="kpi.link" class="sensor-card kpi-card kpi-link">
+          <div class="kpi-icon" :style="{ background: kpi.fundo, color: kpi.cor }">
+            <span class="material-symbols-outlined">{{ kpi.icone }}</span>
           </div>
           <div class="kpi-data">
-            <h3>{{ alertasAtivos.length }}</h3>
-            <p>Alertas Ativos<span v-if="alertasCriticos > 0" class="kpi-destaque"> · {{ alertasCriticos }} crítico(s)</span></p>
+            <h3>{{ kpi.valor }}</h3>
+            <p>{{ kpi.rotulo }}<span v-if="kpi.destaque" class="kpi-destaque"> · {{ kpi.destaque }}</span></p>
+            <small class="kpi-detalhe">{{ kpi.detalhe }}</small>
           </div>
         </router-link>
       </div>
@@ -52,7 +29,7 @@
         <div class="estufa-distribution-grid" v-else>
           <div v-for="estufa in ocupacaoPorEstufa" :key="estufa.id" class="estufa-distribution-item">
             <div class="estufa-header">
-              <strong>Estufa: {{ estufa.nome_setor || `#${estufa.id}` }}</strong>
+              <strong>{{ estufa.nome_setor }}</strong>
               <span class="estufa-total">
                 {{ estufa.total > 0 ? formatarQuantidade(estufa.total) + ' m² em cultivo' : 'Vazia' }}
                 <template v-if="estufa.disponivel > 0"> · {{ formatarQuantidade(estufa.disponivel) }} m² livres</template>
@@ -65,7 +42,7 @@
                 :key="divisao.id"
                 class="stacked-bar-segment"
                 :style="{ width: divisao.porcentagem + '%', backgroundColor: divisao.cor }"
-                :title="`${divisao.nome}: ${divisao.porcentagem}%`"
+                :title="`${divisao.nome}: ${formatarQuantidade(divisao.quantidade)} m² (${formatarQuantidade(divisao.porcentagem)}%)`"
               >
                 <span class="segment-label" v-if="divisao.porcentagem >= 15">{{ divisao.nome }}</span>
               </div>
@@ -73,7 +50,7 @@
                 v-if="estufa.disponivel > 0"
                 class="stacked-bar-segment segmento-disponivel"
                 :style="{ width: estufa.porcentagemDisponivel + '%' }"
-                :title="`Disponível: ${formatarQuantidade(estufa.disponivel)} m² (${estufa.porcentagemDisponivel}%)`"
+                :title="`Disponível: ${formatarQuantidade(estufa.disponivel)} m² (${formatarQuantidade(estufa.porcentagemDisponivel)}%)`"
               >
                 <span class="segment-label" v-if="estufa.porcentagemDisponivel >= 15">Disponível</span>
               </div>
@@ -81,19 +58,19 @@
 
             <div class="stacked-bar-container empty" v-else>
               <div class="stacked-bar-segment empty-segment" style="width: 100%;">
-                {{ estufa.disponivel > 0 ? 'Disponível para Plantio' : 'Sem mesas livres' }}
+                {{ estufa.disponivel > 0 ? 'Disponível para Plantio' : 'Sem área livre' }}
               </div>
             </div>
 
             <div class="distribution-legend" v-if="estufa.total > 0 || estufa.disponivel > 0">
               <div v-for="divisao in estufa.divisoes" :key="`leg-${divisao.id}`" class="legend-item">
                 <span class="color-dot" :style="{ backgroundColor: divisao.cor }"></span>
-                {{ divisao.nome }} <span class="legend-pct">({{ divisao.porcentagem }}%)</span>
+                {{ divisao.nome }}: {{ formatarQuantidade(divisao.quantidade) }} m² <span class="legend-pct">({{ formatarQuantidade(divisao.porcentagem) }}%)</span>
               </div>
               <div v-if="estufa.disponivel > 0" class="legend-item">
                 <span class="color-dot dot-disponivel"></span>
                 Disponível: {{ formatarQuantidade(estufa.disponivel) }} m² livres para plantio
-                <span class="legend-pct">({{ estufa.porcentagemDisponivel }}%)</span>
+                <span class="legend-pct">({{ formatarQuantidade(estufa.porcentagemDisponivel) }}%)</span>
               </div>
             </div>
           </div>
@@ -170,19 +147,16 @@
 import EstadoVazio from '@/components/EstadoVazio.vue'
 import { ref, computed, onMounted } from 'vue';
 import loteService from '@/services/loteService';
-import culturaService from '@/services/culturaService';
-import estruturaService from '@/services/estruturaService';
 import estoqueService from '@/services/estoqueService';
 import alertaService from '@/services/alertaService';
-import { formatarQuantidade } from '@/services/apiHelpers';
+import { formatarQuantidade, parseNumero } from '@/services/apiHelpers';
 import PageLayout from '@/components/PageLayout.vue';
 import WeatherWidget from '@/components/WeatherWidget.vue';
 import PrevisaoEstoqueWidget from '@/components/PrevisaoEstoqueWidget.vue';
 
 const lotes = ref([]);
-const culturas = ref([]);
-const estufas = ref([]);
-const mesas = ref([]);
+const resumo = ref(null);
+const capacidade = ref([]);
 const estoque = ref([]);
 const alertasAtivos = ref([]);
 
@@ -190,77 +164,70 @@ const coresCulturas = ['#4caf50', '#0288d1', '#ab47bc', '#ff9800', '#009688', '#
 
 // Em cultivo = ocupando área de mesa (em cultivo ou pronto para colher)
 const emCultivo = (lote) => ['AT', 'PR'].includes(lote.status);
-const lotesAtivos = computed(() => lotes.value.filter(emCultivo).length);
-// NF-AUTO (sem estufa) não é mesa de cultivo
-const mesasDeEstufa = computed(() => mesas.value.filter(m => m.estufa));
-const mesasOcupadas = computed(() => mesasDeEstufa.value.filter(m => m.status_mesa === 'ocupada').length);
 const alertasCriticos = computed(() => alertasAtivos.value.filter(a => a.gravidade === 'critico').length);
-
 
 const entrou = (movimento) => parseFloat(movimento.quantidade) > 0;
 const movimentacoesRecentes = computed(() => estoque.value.slice(0, 4));
 
-const ocupacaoPorEstufa = computed(() => {
-  return estufas.value.map(estufa => {
+// "12 kg + 340 un": kg e unidade não se somam
+function textoColheita(janela) {
+  if (!janela) return '—';
+  const partes = [];
+  if (parseNumero(janela.KG)) partes.push(`${formatarQuantidade(janela.KG)} kg`);
+  if (parseNumero(janela.UN)) partes.push(`${formatarQuantidade(janela.UN)} un`);
+  return partes.join(' + ') || 'nada';
+}
 
-    const mesasEstufa = mesas.value.filter(m =>
-      String(m.estufa || m.estufa_id) === String(estufa.id)
-    );
-
-    const lotesEstufa = lotes.value.filter(l =>
-      mesasEstufa.some(m => String(m.id) === String(l.mesa || l.mesa_id)) &&
-      emCultivo(l)
-    );
-
-    const mapCulturas = {};
-    let totalNaEstufa = 0;
-
-    lotesEstufa.forEach(lote => {
-      // DRF pode mandar cultura ou cultura_id
-      const cid = String(lote.cultura || lote.cultura_id);
-
-      if (!mapCulturas[cid]) {
-        const culturaObj = culturas.value.find(c => String(c.id) === cid);
-        mapCulturas[cid] = {
-          id: cid,
-          nome: culturaObj ? culturaObj.nome_cultura : `Cultura #${cid}`,
-          quantidade: 0
-        };
-      }
-
-      // Ocupação por área: cada lote ocupa a área plantada dele
-      const area = parseFloat(lote.area_m2) || 0;
-      mapCulturas[cid].quantidade += area;
-      totalNaEstufa += area;
-    });
-
-    // Área disponível = m² das mesas fora de manutenção que ainda não estão plantados
-    const mesasLivres = mesasEstufa.filter(m => m.status_mesa !== 'manutencao');
-    const disponivel = Math.max(mesasLivres.reduce((soma, m) => soma + (parseFloat(m.area_m2) || 0), 0) - totalNaEstufa, 0);
-    // A barra representa m² em cultivo + m² livres
-    const base = totalNaEstufa + disponivel;
-
-    // 4. Transforma em array calculando a % e associando a cor
-    let divisoes = Object.values(mapCulturas).map((c, index) => {
-      const porcentagem = base > 0 ? ((c.quantidade / base) * 100).toFixed(1) : 0;
-      return {
-        ...c,
-        porcentagem: parseFloat(porcentagem),
-        cor: coresCulturas[index % coresCulturas.length]
-      };
-    });
-
-    divisoes.sort((a, b) => b.porcentagem - a.porcentagem);
-
-    return {
-      ...estufa,
-      total: totalNaEstufa,
-      disponivel,
-      porcentagemDisponivel: base > 0 ? parseFloat(((disponivel / base) * 100).toFixed(1)) : 0,
-      divisoes
-    };
-  });
+const kpis = computed(() => {
+  const r = resumo.value;
+  if (!r) return [];
+  const total = parseNumero(r.area_total_m2);
+  const ocupada = parseNumero(r.area_ocupada_m2);
+  const pct = total ? Math.round((ocupada * 100) / total) : 0;
+  return [
+    { rotulo: 'Área em cultivo', icone: 'square_foot', link: '/producao', fundo: 'rgba(2, 136, 209, 0.1)', cor: '#0288d1',
+      valor: `${formatarQuantidade(ocupada)} m²`,
+      detalhe: `${pct}% de ${formatarQuantidade(total)} m² · ${formatarQuantidade(r.area_livre_m2)} m² livres para plantar` },
+    { rotulo: 'Colheita prevista em 7 dias', icone: 'event_upcoming', link: '/producao?visao=previsao',
+      fundo: 'rgba(76, 175, 80, 0.1)', cor: 'var(--primary-green)', valor: textoColheita(r.previsao_colheita['7']),
+      detalhe: `30 dias: ${textoColheita(r.previsao_colheita['30'])}` },
+    { rotulo: 'Prontos para colher', icone: 'agriculture', link: '/colheitas',
+      fundo: r.atrasados ? 'rgba(230, 81, 0, 0.1)' : 'rgba(76, 175, 80, 0.1)', cor: r.atrasados ? '#e65100' : 'var(--primary-green)',
+      valor: r.prontos_para_colher, destaque: r.atrasados ? `${r.atrasados} atrasado(s)` : '',
+      detalhe: `${r.lotes_em_cultivo} lotes em cultivo` },
+    { rotulo: 'Alertas ativos', icone: 'warning', link: '/alertas',
+      fundo: alertasCriticos.value ? 'rgba(211, 47, 47, 0.1)' : 'rgba(76, 175, 80, 0.1)',
+      cor: alertasCriticos.value ? '#c62828' : 'var(--primary-green)', valor: alertasAtivos.value.length,
+      destaque: alertasCriticos.value ? `${alertasCriticos.value} crítico(s)` : '',
+      detalhe: alertasAtivos.value.length ? 'clima fora da faixa das culturas' : 'tudo dentro da faixa' },
+  ];
 });
+
+// Mesma cor para a mesma cultura em todas as estufas
+const corDaCultura = computed(() => {
+  const nomes = [...new Set(capacidade.value.flatMap(e => e.mesas.flatMap(m => m.lotes.map(l => l.cultura))))].sort();
+  return Object.fromEntries(nomes.map((nome, i) => [nome, coresCulturas[i % coresCulturas.length]]));
+});
+
+// Ocupação em m² de cada estufa (rota de capacidade: mesas, área livre e lotes em cultivo de cada uma)
+const ocupacaoPorEstufa = computed(() => capacidade.value.map(estufa => {
+  const porCultura = {};
+  estufa.mesas.forEach(mesa => mesa.lotes.forEach(lote => {
+    porCultura[lote.cultura] = (porCultura[lote.cultura] || 0) + parseNumero(lote.area_m2);
+  }));
+  const total = Object.values(porCultura).reduce((soma, area) => soma + area, 0);
+  // Mesa em manutenção não conta como área disponível para plantar
+  const disponivel = estufa.mesas
+    .filter(m => m.status_mesa !== 'manutencao')
+    .reduce((soma, m) => soma + parseNumero(m.area_livre), 0);
+  const base = total + disponivel;
+  const porcentagem = (valor) => (base > 0 ? parseFloat(((valor / base) * 100).toFixed(1)) : 0);
+  const divisoes = Object.entries(porCultura)
+    .map(([nome, quantidade]) => ({ id: nome, nome, quantidade, porcentagem: porcentagem(quantidade), cor: corDaCultura.value[nome] }))
+    .sort((a, b) => b.quantidade - a.quantidade);
+  return { id: estufa.estufa_id, nome_setor: estufa.estufa, total, disponivel,
+    porcentagemDisponivel: porcentagem(disponivel), divisoes };
+}));
 
 const lotesMaisProximosColheita = computed(() => {
   // O backend já manda o ciclo calculado (dias_restantes, percentual_ciclo)
@@ -274,11 +241,10 @@ onMounted(async () => {
   // Cada bloco do painel aparece mesmo se outra rota falhar
   const ouVazio = (promessa) => promessa.catch(() => []);
   try {
-    [lotes.value, culturas.value, estufas.value, mesas.value, estoque.value, alertasAtivos.value] = await Promise.all([
+    [lotes.value, resumo.value, capacidade.value, estoque.value, alertasAtivos.value] = await Promise.all([
       ouVazio(loteService.listar({ status: 'AT,PR' })),
-      ouVazio(culturaService.listar()),
-      ouVazio(estruturaService.listarEstufas()),
-      ouVazio(estruturaService.listarMesas()),
+      loteService.resumo().catch(() => null),
+      ouVazio(loteService.capacidade()),
       ouVazio(estoqueService.listarMovimentacoesInsumo()),
       ouVazio(alertaService.listarAtivos()),
     ]);
@@ -382,6 +348,13 @@ onMounted(async () => {
   line-height: 1;
 }
 
+.kpi-detalhe {
+  display: block;
+  margin-top: 0.2rem;
+  font-size: 0.78rem;
+  color: var(--color-text-muted);
+}
+
 .kpi-data p {
   color: #666;
   font-size: 0.85rem;
@@ -418,7 +391,9 @@ onMounted(async () => {
 
 .estufa-header {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
+  gap: 0.25rem 0.75rem;
   margin-bottom: 12px;
   font-size: 0.95rem;
   color: #444;

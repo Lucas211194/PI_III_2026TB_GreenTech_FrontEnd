@@ -48,10 +48,15 @@
         <template v-else-if="previa">
           <dl v-if="previa.estimativa" class="numeros">
             <div><dt>Plantas</dt><dd>{{ formatarQuantidade(previa.estimativa.plantas) }}</dd></div>
-            <div><dt>Colheita prevista</dt><dd>{{ formatarData(previa.estimativa.data_prevista) }}</dd></div>
+            <div>
+              <dt>Colheita prevista</dt>
+              <dd>{{ formatarData(previa.estimativa.data_colheita_estimada) }}</dd>
+              <small v-if="previa.estimativa.janela_dias">colhe por ~{{ previa.estimativa.janela_dias }} dias</small>
+            </div>
             <div>
               <dt>Produção esperada</dt>
               <dd>{{ formatarQuantidade(previa.estimativa.expectativa_ajustada) }} {{ rotuloUnidade(previa.estimativa.unidade) }}</dd>
+              <small>faixa {{ formatarQuantidade(previa.estimativa.expectativa_minima) }}–{{ formatarQuantidade(previa.estimativa.expectativa_maxima) }}</small>
             </div>
           </dl>
           <p v-if="previa.estimativa" class="dica">{{ textoAproveitamento(previa.estimativa) }}</p>
@@ -128,9 +133,14 @@ function rotuloMesa(m) {
 
 function textoAproveitamento(e) {
   const pct = formatarQuantidade(parseNumero(e.aproveitamento) * 100)
+  const ficha = `${formatarQuantidade(e.expectativa)} ${rotuloUnidade(e.unidade)}`
+  if (e.origem_aproveitamento === 'modelo') {
+    return `Previsão do modelo treinado com ${e.lotes_no_historico} colheitas desta cultura, considerando a época do plantio: ` +
+      `deve render ${pct}% dos ${ficha} da ficha.`
+  }
   return e.origem_aproveitamento === 'historico'
-    ? `Ajustada pelo histórico: as últimas ${e.lotes_no_historico} colheitas renderam ${pct}% do esperado pela ficha.`
-    : `Sem histórico ainda: desconta a perda padrão da ficha (rende ${pct}% do esperado).`
+    ? `Ajustada pelo histórico: as últimas ${e.lotes_no_historico} colheitas renderam ${pct}% do esperado pela ficha (${ficha}).`
+    : `Sem histórico ainda: desconta a perda padrão da ficha (rende ${pct}% de ${ficha}).`
 }
 
 const faltaDe = (insumoId) => previa.value?.faltantes.some((f) => f.insumo_id === insumoId)
@@ -226,6 +236,12 @@ async function plantar() {
   margin: 0.15rem 0 0;
   font-weight: 700;
   color: var(--primary-green);
+}
+
+.numeros small {
+  display: block;
+  font-size: 0.72rem;
+  color: var(--color-text-muted);
 }
 
 .insumos,

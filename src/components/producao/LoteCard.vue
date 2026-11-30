@@ -14,6 +14,7 @@
       <div>
         <strong>{{ prazo.texto }}</strong>
         <small>colheita prevista {{ formatarData(lote.data_prevista_colheita) }}</small>
+        <small v-if="textoJanela" class="janela">{{ textoJanela }}</small>
       </div>
     </div>
 
@@ -31,7 +32,7 @@
       <div><dt>Área</dt><dd>{{ formatarQuantidade(lote.area_m2) }} m²</dd></div>
       <div><dt>Plantas</dt><dd>{{ formatarQuantidade(lote.quantidade_plantas_estimada) }}</dd></div>
       <div><dt>Plantio</dt><dd>{{ formatarDataCurta(lote.data_plantio) }}</dd></div>
-      <div :title="`Pela ficha técnica: ${formatarQuantidade(lote.expectativa_producao)} ${unidade}`">
+      <div :title="tituloEsperado">
         <dt>Esperado</dt><dd>{{ formatarQuantidade(lote.expectativa_ajustada ?? lote.expectativa_producao) }} {{ unidade }}</dd>
       </div>
     </dl>
@@ -83,6 +84,21 @@ const unidade = computed(() => rotuloUnidade(props.lote.unidade_producao))
 const emCultivo = computed(() => ['AT', 'PR'].includes(props.lote.status))
 const perda = computed(() => parseNumero(props.lote.perda_acumulada))
 const diaDoCiclo = computed(() => props.lote.ciclo_dias - props.lote.dias_restantes)
+
+// Previsão de safra: quando o histórico indica outra data ou uma colheita que se estende por dias
+const textoJanela = computed(() => {
+  const p = props.lote.previsao
+  if (!p || (p.inicio === props.lote.data_prevista_colheita && p.inicio === p.fim)) return ''
+  return p.inicio === p.fim
+    ? `pelo histórico: ${formatarDataCurta(p.inicio)}`
+    : `pelo histórico: de ${formatarDataCurta(p.inicio)} a ${formatarDataCurta(p.fim)}`
+})
+
+const tituloEsperado = computed(() => {
+  const p = props.lote.previsao
+  const ficha = `Pela ficha técnica: ${formatarQuantidade(props.lote.expectativa_producao)} ${unidade.value}`
+  return p ? `${ficha}. Faixa provável: ${formatarQuantidade(p.total_minimo)} a ${formatarQuantidade(p.total_maximo)} ${unidade.value}` : ficha
+})
 
 // O que a pessoa precisa saber primeiro: quando colher
 const prazo = computed(() => {

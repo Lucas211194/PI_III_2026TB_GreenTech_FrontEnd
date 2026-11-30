@@ -27,8 +27,7 @@
               <span class="material-symbols-outlined">{{ v.icone }}</span>{{ v.nome }}
             </button>
           </nav>
-          <!-- A aba Perdas tem filtros próprios -->
-          <div v-if="filtros.visao !== 'perdas'" class="filtros-linha">
+          <div v-if="VISOES_COM_FILTRO_DE_LOTES.includes(filtros.visao)" class="filtros-linha">
             <label class="search-box-estoque">
               <span class="material-symbols-outlined search-icon">search</span>
               <input v-model="filtros.busca" class="search-input" type="search" placeholder="Buscar lote ou cultura" aria-label="Buscar lote ou cultura" />
@@ -122,6 +121,10 @@
         <!-- CALENDÁRIO -->
         <CalendarioColheitas v-else-if="filtros.visao === 'calendario'" :lotes="lotes" @abrir="loteHistorico = $event" />
 
+        <!-- PREVISÃO DE SAFRA E DISPONIBILIDADE -->
+        <PrevisaoSafraPainel v-else-if="filtros.visao === 'previsao'" ref="painelPrevisao" :culturas="culturas"
+                             @abrir="loteHistorico = $event" />
+
         <!-- PERDAS NO CULTIVO -->
         <PerdasPainel v-else ref="painelPerdas" :culturas="culturas" />
       </template>
@@ -159,6 +162,7 @@ import CalendarioColheitas from '@/components/producao/CalendarioColheitas.vue'
 import ColheitaModal from '@/components/producao/ColheitaModal.vue'
 import PerdaModal from '@/components/producao/PerdaModal.vue'
 import PerdasPainel from '@/components/producao/PerdasPainel.vue'
+import PrevisaoSafraPainel from '@/components/producao/PrevisaoSafraPainel.vue'
 import HistoricoLoteModal from '@/components/producao/HistoricoLoteModal.vue'
 import LoteCard from '@/components/producao/LoteCard.vue'
 import NovoLoteModal from '@/components/producao/NovoLoteModal.vue'
@@ -180,8 +184,11 @@ const VISOES = [
   { id: 'estufas', nome: 'Por estufa', icone: 'warehouse' },
   { id: 'lista', nome: 'Lista', icone: 'table_rows' },
   { id: 'calendario', nome: 'Calendário', icone: 'calendar_month' },
+  { id: 'previsao', nome: 'Previsão', icone: 'insights' },
   { id: 'perdas', nome: 'Perdas', icone: 'heart_broken' },
 ]
+// Previsão e Perdas têm filtros próprios
+const VISOES_COM_FILTRO_DE_LOTES = ['estufas', 'lista', 'calendario']
 const ORDENACOES = [
   { valor: 'colheita', nome: 'Colheita mais próxima' },
   { valor: '-colheita', nome: 'Colheita mais distante' },
@@ -210,6 +217,7 @@ const loteColheita = ref(null)
 const loteHistorico = ref(null)
 const lotePerda = ref(null)
 const painelPerdas = ref(null)
+const painelPrevisao = ref(null)
 const loteCancelar = ref(null)
 
 const podeGerenciar = computed(() => Boolean(authStore.isGerente || authStore.isAdmin))
@@ -236,7 +244,7 @@ const kpis = computed(() => {
     { rotulo: 'Colheita em 7 dias', icone: 'event_upcoming', valor: textoPrevisao(r.previsao_colheita['7']),
       detalhe: `15 dias: ${textoPrevisao(r.previsao_colheita['15'])}` },
     { rotulo: 'Colheita em 30 dias', icone: 'calendar_month', valor: textoPrevisao(r.previsao_colheita['30']),
-      detalhe: 'já descontando a perda esperada' },
+      detalhe: 'pela previsão de safra (histórico e época)' },
     { rotulo: 'Prontos para colher', icone: 'agriculture', valor: r.prontos_para_colher,
       detalhe: r.atrasados ? `${r.atrasados} atrasados` : `${r.lotes_em_cultivo} lotes em cultivo`,
       classe: r.atrasados ? 'kpi-alerta' : '' },
@@ -284,6 +292,7 @@ async function carregarTudo() {
     culturas.value = cult
     ordensAbertas.value = ordens
     painelPerdas.value?.carregar()
+    painelPrevisao.value?.carregar()
   } catch (err) {
     erro.value = mensagemDeErro(err, 'Não foi possível carregar a produção.')
   } finally {
