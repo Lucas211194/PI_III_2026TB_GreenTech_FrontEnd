@@ -5,7 +5,7 @@ import { useToastStore } from '@/stores/toast'
 import HomeView from '@/views/HomeView.vue'
 import DashboardView from '@/views/DashboardView.vue'
 import CulturasView from '@/views/CulturasView.vue'
-import LotePlantioView from '@/views/LotePlantioView.vue'
+import ProducaoView from '@/views/ProducaoView.vue'
 import ColheitasView from '@/views/ColheitasView.vue'
 import SensoresView from '@/views/SensoresView.vue'
 import EstoqueView from '@/views/EstoqueView.vue'
@@ -36,10 +36,15 @@ const routes = [
     meta: { requiresAuth: true }
   },
   {
-    path: '/lotes',
-    name: 'lotes',
-    component: LotePlantioView,
+    path: '/producao',
+    name: 'producao',
+    component: ProducaoView,
     meta: { requiresAuth: true }
+  },
+  {
+    // Antiga tela de lotes: virou Produção
+    path: '/lotes',
+    redirect: (to) => ({ path: '/producao', query: to.query })
   },
   {
     path: '/colheitas',

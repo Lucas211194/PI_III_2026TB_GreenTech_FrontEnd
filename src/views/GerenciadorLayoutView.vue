@@ -71,18 +71,19 @@
                 </span>
               </div>
 
-              <!-- DETALHES DO LOTE ATIVO NA MESA -->
-              <div v-if="mesa.loteAtivo" class="mesa-lote-info">
-                <div class="cultura-nome">
-                  <span class="material-symbols-outlined">eco</span>
-                  <strong>{{ obterNomeCultura(mesa.loteAtivo.cultura_id) }}</strong>
+              <!-- LOTES EM CULTIVO NA MESA (a área pode ser dividida entre lotes) -->
+              <div v-if="mesa.lotesAtivos.length" class="mesa-lote-info">
+                <div v-for="lote in mesa.lotesAtivos" :key="lote.id" class="lote-na-mesa">
+                  <div class="cultura-nome">
+                    <span class="material-symbols-outlined">eco</span>
+                    <strong>{{ lote.cultura_nome }}</strong>
+                  </div>
+                  <div class="lote-saldo">
+                    <span>{{ lote.codigo }}</span>
+                    <span>{{ formatarQuantidade(lote.area_m2) }} m²</span>
+                  </div>
                 </div>
-                <div class="lote-saldo">
-                  <span>Lote #{{ mesa.loteAtivo.id }}:</span>
-                  <span>{{ mesa.loteAtivo.quantidade }} {{ mesa.loteAtivo.unidade }}</span>
-                </div>
-
-                <span class="texto-ocupacao">Área da mesa: {{ formatarQuantidade(mesa.area_m2) }} m²</span>
+                <span class="texto-ocupacao">{{ formatarQuantidade(areaLivre(mesa)) }} de {{ formatarQuantidade(mesa.area_m2) }} m² livres</span>
               </div>
 
               <!-- MESA SEM LOTE ATIVO -->
@@ -117,18 +118,9 @@
                 <span class="mesa-identificacao font-destaque">{{ mesa.identificacao }}</span>
                 <span class="badge-status-mesa">{{ mesa.status_mesa || 'livre' }}</span>
               </div>
-              <div v-if="mesa.loteAtivo" class="mesa-lote-info">
-                <div class="cultura-nome">
-                  <span class="material-symbols-outlined">eco</span>
-                  <strong>{{ obterNomeCultura(mesa.loteAtivo.cultura_id) }}</strong>
-                </div>
-                <div class="lote-saldo">
-                  <span>Lote #{{ mesa.loteAtivo.id }}:</span>
-                  <span>{{ mesa.loteAtivo.quantidade }} {{ mesa.loteAtivo.unidade }}</span>
-                </div>
-              </div>
-              <div v-else class="mesa-vazia">
-                <p>Sem lote vinculado</p>
+              <!-- Plantio só acontece em mesa de estufa -->
+              <div class="mesa-vazia">
+                <p>Fora de estufa: não recebe plantio</p>
               </div>
             </div>
           </div>
@@ -154,8 +146,7 @@ import ErroCarregamento from '@/components/ErroCarregamento.vue'
 import EstruturaFisicaPanel from '@/components/EstruturaFisicaPanel.vue'
 import estruturaService from '@/services/estruturaService'
 import loteService from '@/services/loteService'
-import culturaService from '@/services/culturaService'
-import { formatarQuantidade, mensagemDeErro, rotuloPorId } from '@/services/apiHelpers'
+import { formatarQuantidade, mensagemDeErro } from '@/services/apiHelpers'
 import { useToastStore } from '@/stores/toast'
 
 const toastStore = useToastStore()
@@ -167,24 +158,21 @@ const exibirPainelGerenciamento = ref(false)
 const estufas = ref([])
 const mesas = ref([])
 const lotes = ref([])
-const culturas = ref([])
 
 async function carregarDados() {
   carregando.value = true
   erroCarregamento.value = ''
 
   try {
-    const [resEst, resMes, resLot, resCul] = await Promise.all([
+    const [resEst, resMes, resLot] = await Promise.all([
       estruturaService.listarEstufas(),
       estruturaService.listarMesas(),
-      loteService.listar(),
-      culturaService.listar(),
+      loteService.listar({ status: 'AT,PR' }),
     ])
 
     estufas.value = resEst
     mesas.value = resMes
     lotes.value = resLot
-    culturas.value = resCul
   } catch (err) {
     erroCarregamento.value = mensagemDeErro(err, 'Erro ao carregar o layout das estufas.')
     toastStore.error(erroCarregamento.value)
@@ -193,12 +181,13 @@ async function carregarDados() {
   }
 }
 
-const obterNomeCultura = (culturaId) => rotuloPorId(culturas.value, culturaId, 'nome_cultura', 'Cultura')
+// Em cultivo ou pronto para colher: ocupando área da mesa
+function lotesAtivosDaMesa(mesaId) {
+  return lotes.value.filter((l) => l.mesa_id === mesaId && ['AT', 'PR'].includes(l.status))
+}
 
-function obterLoteAtivoDaMesa(mesaId) {
-  return lotes.value.find(
-    (l) => l.mesa_id === mesaId && l.status === 'AT',
-  ) || null
+function areaLivre(mesa) {
+  return Math.max(Number(mesa.area_m2) - mesa.lotesAtivos.reduce((soma, l) => soma + Number(l.area_m2), 0), 0)
 }
 
 const estufasAgrupadas = computed(() => {
@@ -207,7 +196,7 @@ const estufasAgrupadas = computed(() => {
       .filter((m) => Number(m.estufa) === Number(est.id))
       .map((m) => ({
         ...m,
-        loteAtivo: obterLoteAtivoDaMesa(m.id),
+        lotesAtivos: lotesAtivosDaMesa(m.id),
       }))
 
     return {
@@ -217,14 +206,7 @@ const estufasAgrupadas = computed(() => {
   })
 })
 
-const mesasSemEstufa = computed(() => {
-  return mesas.value
-    .filter((m) => !m.estufa)
-    .map((m) => ({
-      ...m,
-      loteAtivo: obterLoteAtivoDaMesa(m.id),
-    }))
-})
+const mesasSemEstufa = computed(() => mesas.value.filter((m) => !m.estufa))
 
 onMounted(() => {
   carregarDados()

@@ -1,17 +1,9 @@
 <template>
-  <PageLayout title="Gestão de Estoque" subtitle="Controle de lotes, produtos em estoque, insumos e movimentações">
+  <PageLayout title="Gestão de Estoque" subtitle="Insumos, misturas e o histórico de cada movimentação">
   <div class="estoque-view">
     <div class="estoque-container">
       <!-- NAVEGAÇÃO ENTRE ABAS -->
       <div class="tabs-nav">
-        <button
-          type="button"
-          :class="['tab-btn', { active: abaAtiva === 'culturas' }]"
-          @click="abaAtiva = 'culturas'"
-        >
-          <span class="material-symbols-outlined">psychiatry</span>
-          Lotes e Mudas
-        </button>
         <button
           type="button"
           :class="['tab-btn', { active: abaAtiva === 'insumos' }]"
@@ -19,14 +11,6 @@
         >
           <span class="material-symbols-outlined">inventory_2</span>
           Insumos e Matérias-Primas
-        </button>
-        <button
-          type="button"
-          :class="['tab-btn', { active: abaAtiva === 'mov-lotes' }]"
-          @click="abaAtiva = 'mov-lotes'"
-        >
-          <span class="material-symbols-outlined">swap_horiz</span>
-          Movimentações de Lotes
         </button>
         <button
           type="button"
@@ -50,67 +34,6 @@
 
       <!-- CONTEÚDO DAS ABAS -->
       <div v-else class="tab-content">
-        <!-- ========================================== -->
-        <!-- ABA 1: LOTES EM CULTIVO                   -->
-        <!-- ========================================== -->
-        <section v-if="abaAtiva === 'culturas'" class="secao-aba">
-          <div class="toolbar-aba">
-            <div class="busca-wrapper">
-              <span class="material-symbols-outlined">search</span>
-              <input
-                v-model="filtroBuscaLote"
-                type="text"
-                placeholder="Filtrar por ID, cultura ou status..."
-                class="input-busca"
-              />
-            </div>
-            <button class="btn-primario" @click="abrirModalMovLote()">
-              <span class="material-symbols-outlined">add</span>
-              Lançar Movimentação de Lote
-            </button>
-          </div>
-
-          <div v-if="lotesFiltrados.length > 0" class="tabela-card">
-            <table class="tabela-padrao">
-              <thead>
-                <tr>
-                  <th>Lote</th>
-                  <th>Cultura</th>
-                  <th>Data Plantio</th>
-                  <th>Quantidade Atual</th>
-                  <th>Status</th>
-                  <th>Validade</th>
-                  <th width="100">Ações</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="l in lotesFiltrados" :key="l.id">
-                  <td class="font-mono">#{{ l.id }}</td>
-                  <td class="font-destaque">{{ obterNomeCultura(l.cultura_id) }}</td>
-                  <td>{{ formatarData(l.data_plantio) }}</td>
-                  <td>{{ formatarQuantidade(l.quantidade) }} {{ l.unidade }}</td>
-                  <td>
-                    <span :class="['badge-status', `status-${l.status}`]">
-                      {{ l.status_nome || l.status }}
-                    </span>
-                  </td>
-                  <td>{{ l.validade ? formatarData(l.validade) : '-' }}</td>
-                  <td>
-                    <button
-                      class="btn-acao-tabela"
-                      title="Lançar movimentação"
-                      @click="abrirModalMovLote(l.id)"
-                    >
-                      <span class="material-symbols-outlined">tune</span>
-                    </button>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-          <EstadoVazio v-else compacto texto="Nenhum lote corresponde aos filtros informados." />
-        </section>
-
         <!-- ========================================== -->
         <!-- ABA 2: INSUMOS                             -->
         <!-- ========================================== -->
@@ -205,49 +128,6 @@
             </table>
           </div>
           <EstadoVazio v-else compacto texto="Nenhum insumo encontrado no cadastro." />
-        </section>
-
-        <!-- ========================================== -->
-        <!-- ABA 3: MOVIMENTAÇÕES DE LOTES              -->
-        <!-- ========================================== -->
-        <section v-if="abaAtiva === 'mov-lotes'" class="secao-aba">
-          <div class="toolbar-aba">
-            <h3>Histórico de Entradas, Saídas e Perdas de Lotes</h3>
-            <button class="btn-primario" @click="abrirModalMovLote()">
-              <span class="material-symbols-outlined">add</span>
-              Nova Movimentação
-            </button>
-          </div>
-
-          <div v-if="movimentacoesLote.length > 0" class="tabela-card">
-            <table class="tabela-padrao">
-              <thead>
-                <tr>
-                  <th>Data</th>
-                  <th>Lote</th>
-                  <th>Tipo</th>
-                  <th>Quantidade</th>
-                  <th>Motivo</th>
-                  <th>Observações</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="m in movimentacoesLoteOrdenadas" :key="m.id">
-                  <td>{{ formatarData(m.data_movimentacao) }}</td>
-                  <td class="font-mono">#{{ m.lote_id }}</td>
-                  <td>
-                    <span :class="['badge-tipo', `tipo-${String(m.tipo_movimentacao || '').toLowerCase()}`]">
-                      {{ m.tipo_movimentacao }}
-                    </span>
-                  </td>
-                  <td>{{ formatarQuantidade(m.quantidade) }} {{ m.unidade }}</td>
-                  <td>{{ m.motivo || '-' }}</td>
-                  <td class="col-obs">{{ m.observacoes || '-' }}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-          <EstadoVazio v-else compacto texto="Nenhuma movimentação de lote registrada até o momento." />
         </section>
 
         <!-- ========================================== -->
@@ -412,68 +292,6 @@
     </ModalFormulario>
 
     <!-- ========================================== -->
-    <!-- MODAL: MOVIMENTAÇÃO DE LOTE                -->
-    <!-- ========================================== -->
-    <ModalFormulario v-if="modalMovLoteAberto" titulo="Lançar Movimentação de Lote" @fechar="modalMovLoteAberto = false">
-
-      <form @submit.prevent="salvarMovLote">
-        <div class="form-group">
-          <label for="mov-lote-id">Lote *</label>
-          <select id="mov-lote-id" v-model="formMovLote.lote_id" required>
-            <option value="" disabled>Selecione o lote</option>
-            <option v-for="l in lotesMovimentaveis" :key="l.id" :value="l.id">
-              Lote #{{ l.id }} - {{ obterNomeCultura(l.cultura_id) }} (Saldo: {{ l.quantidade }} {{ l.unidade }})
-            </option>
-          </select>
-        </div>
-
-        <div class="form-row">
-          <div class="form-group">
-            <label for="mov-lote-tipo">Tipo de Movimentação *</label>
-            <select id="mov-lote-tipo" v-model="formMovLote.tipo_movimentacao" required>
-              <option value="Entrada">Entrada (Adiciona ao saldo)</option>
-              <option value="Saída">Saída (Subtrai do saldo)</option>
-              <option value="Perda">Perda (Subtrai do saldo)</option>
-              <option value="Ajuste">Ajuste (Adiciona ao saldo)</option>
-            </select>
-          </div>
-
-          <div class="form-group">
-            <label for="mov-lote-qtd">Quantidade *</label>
-            <input
-              id="mov-lote-qtd"
-              v-model.number="formMovLote.quantidade"
-              type="number"
-              step="0.01"
-              min="0.01"
-              required
-            />
-          </div>
-        </div>
-
-        <div class="form-group">
-          <label for="mov-lote-motivo">Motivo *</label>
-          <input id="mov-lote-motivo" v-model="formMovLote.motivo" type="text" required placeholder="Justificativa do lançamento" />
-        </div>
-
-        <div class="form-group">
-          <label for="mov-lote-obs">Observações</label>
-          <textarea id="mov-lote-obs" v-model="formMovLote.observacoes" rows="2"></textarea>
-        </div>
-
-        <div class="modal-actions">
-          <button type="button" class="btn-secundario" :disabled="salvando" @click="modalMovLoteAberto = false">
-            Cancelar
-          </button>
-          <button type="submit" class="btn-primario" :disabled="salvando">
-            <span v-if="salvando" class="spinner-sm"></span>
-            {{ salvando ? 'Lançando...' : 'Confirmar Lançamento' }}
-          </button>
-        </div>
-      </form>
-    </ModalFormulario>
-
-    <!-- ========================================== -->
     <!-- MODAL: MOVIMENTAÇÃO DE INSUMO              -->
     <!-- ========================================== -->
     <ModalFormulario v-if="modalMovInsumoAberto" titulo="Lançar Movimentação de Insumo" @fechar="modalMovInsumoAberto = false">
@@ -584,8 +402,6 @@ import ErroCarregamento from '@/components/ErroCarregamento.vue'
 import PrevisaoEstoqueWidget from '@/components/PrevisaoEstoqueWidget.vue'
 import { useRoute } from 'vue-router'
 import estoqueService from '@/services/estoqueService'
-import loteService from '@/services/loteService'
-import culturaService from '@/services/culturaService'
 import { formatarData, formatarQuantidade, mensagemDeErro, parseNumero, rotuloPorId } from '@/services/apiHelpers'
 import { useAuthStore } from '@/stores/auth'
 import { useToastStore } from '@/stores/toast'
@@ -593,9 +409,9 @@ import { useToastStore } from '@/stores/toast'
 const authStore = useAuthStore()
 const toastStore = useToastStore()
 
-const ABAS = ['culturas', 'insumos', 'mov-lotes', 'mov-insumos']
+const ABAS = ['insumos', 'mov-insumos']
 const route = useRoute()
-const abaAtiva = ref(ABAS.includes(route.query.aba) ? route.query.aba : 'culturas')
+const abaAtiva = ref(ABAS.includes(route.query.aba) ? route.query.aba : 'insumos')
 // Muda a cada recarga para a previsão de estoque refletir a movimentação recém-lançada
 const versaoPrevisao = ref(0)
 const carregando = ref(false)
@@ -604,14 +420,10 @@ const dadosCarregados = ref(false)
 const erroCarregamento = ref('')
 
 // Dados
-const lotes = ref([])
-const culturas = ref([])
 const insumos = ref([])
-const movimentacoesLote = ref([])
 const movimentacoesInsumo = ref([])
 
 // Filtros
-const filtroBuscaLote = ref('')
 const filtroBuscaInsumo = ref('')
 
 // Modais
@@ -627,15 +439,6 @@ const formInsumo = ref({
   validade: null,
   fornecedor: '',
   componentes: [],
-})
-
-const modalMovLoteAberto = ref(false)
-const formMovLote = ref({
-  lote_id: '',
-  tipo_movimentacao: 'Saída',
-  quantidade: 1,
-  motivo: '',
-  observacoes: '',
 })
 
 const modalMovInsumoAberto = ref(false)
@@ -656,18 +459,12 @@ async function carregarTudo() {
   erroCarregamento.value = ''
 
   try {
-    const [resLotes, resCulturas, resInsumos, resMovLote, resMovInsumo] = await Promise.all([
-      loteService.listar(),
-      culturaService.listar(),
+    const [resInsumos, resMovInsumo] = await Promise.all([
       estoqueService.listarInsumos(),
-      estoqueService.listarMovimentacoesLote(),
       estoqueService.listarMovimentacoesInsumo(),
     ])
 
-    lotes.value = resLotes
-    culturas.value = resCulturas
     insumos.value = resInsumos
-    movimentacoesLote.value = resMovLote
     movimentacoesInsumo.value = resMovInsumo
     dadosCarregados.value = true
     versaoPrevisao.value += 1
@@ -678,20 +475,6 @@ async function carregarTudo() {
     carregando.value = false
   }
 }
-
-// Filtros computados
-// Lotes colhidos ou perdidos estão encerrados: não têm saldo nem recebem movimentação
-const lotesMovimentaveis = computed(() => lotes.value.filter((l) => l.status !== 'CO' && l.status !== 'PE'))
-
-const lotesFiltrados = computed(() => {
-  const busca = filtroBuscaLote.value.trim().toLowerCase()
-  if (!busca) return lotesMovimentaveis.value
-
-  return lotesMovimentaveis.value.filter((l) => {
-    const cNome = obterNomeCultura(l.cultura_id).toLowerCase()
-    return String(l.id).includes(busca) || cNome.includes(busca) || String(l.status_nome || l.status).toLowerCase().includes(busca)
-  })
-})
 
 const insumosFiltrados = computed(() => {
   const busca = filtroBuscaInsumo.value.trim().toLowerCase()
@@ -704,12 +487,6 @@ const insumosFiltrados = computed(() => {
       (ins.fornecedor || '').toLowerCase().includes(busca)
     )
   })
-})
-
-const movimentacoesLoteOrdenadas = computed(() => {
-  return [...movimentacoesLote.value].sort(
-    (a, b) => new Date(b.data_movimentacao) - new Date(a.data_movimentacao),
-  )
 })
 
 const movimentacoesInsumoOrdenadas = computed(() => {
@@ -735,8 +512,6 @@ const insumosSimples = computed(() => insumos.value.filter((i) => i.tipo !== 'MI
 function adicionarComponente() {
   formInsumo.value.componentes.push({ componente: null, quantidade_por_unidade: null })
 }
-
-const obterNomeCultura = (culturaId) => rotuloPorId(culturas.value, culturaId, 'nome_cultura', 'Cultura')
 
 const obterNomeInsumo = (insumoId) => rotuloPorId(insumos.value, insumoId, 'nome', 'Insumo')
 
@@ -816,45 +591,6 @@ async function excluirInsumo(ins) {
     await carregarTudo()
   } catch (err) {
     toastStore.error(mensagemDeErro(err, 'Erro ao excluir insumo.'))
-  }
-}
-
-// MOVIMENTAÇÕES DE LOTE
-function abrirModalMovLote(loteId = '') {
-  formMovLote.value = {
-    lote_id: loteId,
-    tipo_movimentacao: 'Saída',
-    quantidade: 1,
-    motivo: '',
-    observacoes: '',
-  }
-  modalMovLoteAberto.value = true
-}
-
-async function salvarMovLote() {
-  const lote = lotes.value.find((l) => l.id === formMovLote.value.lote_id)
-  if (!lote) {
-    toastStore.warning('Selecione um lote válido.')
-    return
-  }
-
-  salvando.value = true
-  try {
-    await estoqueService.registrarMovimentacaoLote({
-      lote_id: formMovLote.value.lote_id,
-      tipo_movimentacao: formMovLote.value.tipo_movimentacao,
-      quantidade: formMovLote.value.quantidade,
-      unidade: lote.unidade,
-      motivo: formMovLote.value.motivo,
-      observacoes: formMovLote.value.observacoes,
-    })
-    toastStore.success('Movimentação de lote registrada com sucesso!')
-    modalMovLoteAberto.value = false
-    await carregarTudo()
-  } catch (err) {
-    toastStore.error(mensagemDeErro(err, 'Erro ao registrar movimentação do lote.'))
-  } finally {
-    salvando.value = false
   }
 }
 
@@ -1011,34 +747,6 @@ onMounted(() => {
   border-radius: var(--radius-md, 8px);
   cursor: pointer;
   font-size: 0.875rem;
-}
-
-.tabela-card {
-  background: var(--color-surface, #ffffff);
-  border: 1px solid var(--color-border, #e2e8f0);
-  border-radius: var(--radius-lg, 12px);
-  overflow-x: auto;
-}
-
-.tabela-padrao {
-  width: 100%;
-  border-collapse: collapse;
-  text-align: left;
-  font-size: 0.875rem;
-}
-
-.tabela-padrao th {
-  padding: 0.85rem 1rem;
-  background-color: var(--color-background, #f8fafc);
-  color: var(--color-text-muted, #64748b);
-  font-weight: 600;
-  border-bottom: 1px solid var(--color-border, #e2e8f0);
-}
-
-.tabela-padrao td {
-  padding: 0.85rem 1rem;
-  border-bottom: 1px solid var(--color-border, #e2e8f0);
-  color: var(--color-text, #1e293b);
 }
 
 .linha-alerta {

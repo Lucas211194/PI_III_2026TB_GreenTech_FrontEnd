@@ -12,3 +12,17 @@ export const OPCOES_CATEGORIA = Object.entries(CATEGORIAS).map(([valor, { nome }
 export function categoriaDe(codigo) {
   return CATEGORIAS[codigo] || CATEGORIAS.outra
 }
+
+// Unidade de venda da cultura (unidade_base / unidade_producao no backend)
+const UNIDADES = { KG: 'kg', UN: 'un' }
+export function rotuloUnidade(codigo) {
+  return UNIDADES[codigo] || codigo || ''
+}
+
+// Status do lote de produção: rótulo curto e classe de badge
+export const STATUS_LOTE = {
+  AT: { nome: 'Em cultivo', classe: 'badge-good' },
+  PR: { nome: 'Pronto para colher', classe: 'badge-low' },
+  CO: { nome: 'Colhido', classe: 'badge-neutro' },
+  PE: { nome: 'Perdido', classe: 'badge-out' },
+}

@@ -92,8 +92,7 @@
               </div>
               <div v-if="estufa.disponivel > 0" class="legend-item">
                 <span class="color-dot dot-disponivel"></span>
-                Disponível: {{ formatarQuantidade(estufa.disponivel) }} m² em {{ estufa.mesasLivres }}
-                {{ estufa.mesasLivres === 1 ? 'mesa livre' : 'mesas livres' }}
+                Disponível: {{ formatarQuantidade(estufa.disponivel) }} m² livres para plantio
                 <span class="legend-pct">({{ estufa.porcentagemDisponivel }}%)</span>
               </div>
             </div>
@@ -114,17 +113,17 @@
           <div v-else class="list-container">
             <div v-for="l in lotesMaisProximosColheita" :key="l.id" class="list-item">
               <div class="item-header">
-                <span>LOTE #{{ l.id }} — {{ l.nomeCultura }}</span>
-                <span :style="{ color: l.porcentagem >= 90 ? '#e65100' : 'var(--primary-green)' }">{{ l.porcentagem }}%</span>
+                <span>{{ l.codigo }} — {{ l.cultura_nome }}</span>
+                <span :style="{ color: l.percentual_ciclo >= 90 ? '#e65100' : 'var(--primary-green)' }">{{ l.percentual_ciclo }}%</span>
               </div>
 
               <div class="progress-track">
-                <div class="progress-fill" :style="{ width: l.porcentagem + '%', background: l.porcentagem >= 90 ? '#e65100' : 'var(--primary-green)' }"></div>
+                <div class="progress-fill" :style="{ width: l.percentual_ciclo + '%', background: l.percentual_ciclo >= 90 ? '#e65100' : 'var(--primary-green)' }"></div>
               </div>
 
               <div class="item-footer">
-                <span>Mesa {{ identificacaoMesa(l.mesa_id) }} · {{ formatarQuantidade(l.quantidade) }} plantas</span>
-                <span v-if="l.diasRestantes > 0" style="font-weight: 600;">Faltam {{ l.diasRestantes }} dias</span>
+                <span>Mesa {{ l.mesa }} · {{ formatarQuantidade(l.area_m2) }} m² · {{ formatarQuantidade(l.quantidade_plantas_estimada) }} plantas</span>
+                <span v-if="l.dias_restantes > 0" style="font-weight: 600;">Faltam {{ l.dias_restantes }} dias</span>
                 <router-link v-else :to="{ path: '/colheitas', query: { lote: l.id } }" class="btn-colher">
                   Colher agora &rarr;
                 </router-link>
@@ -143,19 +142,17 @@
           <div v-else class="list-container">
             <div v-for="m in movimentacoesRecentes" :key="m.id" class="activity-item">
 
-              <div class="activity-icon" :style="{ background: m.tipo_movimentacao.toLowerCase() === 'entrada' ? '#e8f5e9' : '#ffebee', color: m.tipo_movimentacao.toLowerCase() === 'entrada' ? '#2e7d32' : '#c62828' }">
-                <span class="material-symbols-outlined">
-                  {{ m.tipo_movimentacao.toLowerCase() === 'entrada' ? 'arrow_downward' : 'arrow_upward' }}
-                </span>
+              <div class="activity-icon" :style="{ background: entrou(m) ? '#e8f5e9' : '#ffebee', color: entrou(m) ? '#2e7d32' : '#c62828' }">
+                <span class="material-symbols-outlined">{{ entrou(m) ? 'arrow_downward' : 'arrow_upward' }}</span>
               </div>
 
               <div class="activity-details">
-                <div class="activity-name">{{ descricaoLote(m.lote_id) }} — {{ m.motivo }}</div>
+                <div class="activity-name">{{ m.insumo_nome }} — {{ m.tipo_nome }}</div>
                 <div class="activity-date">{{ new Date(m.data_movimentacao).toLocaleString('pt-BR') }}</div>
               </div>
 
-              <div class="activity-qty" :style="{ color: m.tipo_movimentacao.toLowerCase() === 'entrada' ? '#2e7d32' : '#c62828' }">
-                {{ m.tipo_movimentacao.toLowerCase() === 'entrada' ? '+' : '-' }}{{ formatarQuantidade(m.quantidade) }}
+              <div class="activity-qty" :style="{ color: entrou(m) ? '#2e7d32' : '#c62828' }">
+                {{ entrou(m) ? '+' : '' }}{{ formatarQuantidade(m.quantidade) }} {{ m.unidade }}
               </div>
             </div>
           </div>
@@ -191,25 +188,16 @@ const alertasAtivos = ref([]);
 
 const coresCulturas = ['#4caf50', '#0288d1', '#ab47bc', '#ff9800', '#009688', '#e91e63', '#795548', '#607d8b'];
 
-// Em cultivo = plantado na mesa; mudas em estoque (ES/BX/DI) não entram na ocupação nem na previsão de colheita
-const emCultivo = (lote) => lote.status === 'AT';
+// Em cultivo = ocupando área de mesa (em cultivo ou pronto para colher)
+const emCultivo = (lote) => ['AT', 'PR'].includes(lote.status);
 const lotesAtivos = computed(() => lotes.value.filter(emCultivo).length);
 // NF-AUTO (sem estufa) não é mesa de cultivo
 const mesasDeEstufa = computed(() => mesas.value.filter(m => m.estufa));
 const mesasOcupadas = computed(() => mesasDeEstufa.value.filter(m => m.status_mesa === 'ocupada').length);
 const alertasCriticos = computed(() => alertasAtivos.value.filter(a => a.gravidade === 'critico').length);
 
-function identificacaoMesa(mesaId) {
-  const mesa = mesas.value.find(m => m.id === mesaId);
-  return mesa ? mesa.identificacao : `#${mesaId}`;
-}
 
-function descricaoLote(loteId) {
-  const lote = lotes.value.find(l => l.id === loteId);
-  if (!lote) return `Lote #${loteId}`;
-  const cultura = culturas.value.find(c => c.id === lote.cultura_id);
-  return `${cultura ? cultura.nome_cultura : `Lote #${loteId}`} (${identificacaoMesa(lote.mesa_id)})`;
-}
+const entrou = (movimento) => parseFloat(movimento.quantidade) > 0;
 const movimentacoesRecentes = computed(() => estoque.value.slice(0, 4));
 
 const ocupacaoPorEstufa = computed(() => {
@@ -240,16 +228,15 @@ const ocupacaoPorEstufa = computed(() => {
         };
       }
 
-      // Ocupação por área: o lote ocupa a mesa inteira em que está
-      const mesa = mesasEstufa.find(m => String(m.id) === String(lote.mesa || lote.mesa_id));
-      const area = parseFloat(mesa?.area_m2) || 0;
+      // Ocupação por área: cada lote ocupa a área plantada dele
+      const area = parseFloat(lote.area_m2) || 0;
       mapCulturas[cid].quantidade += area;
       totalNaEstufa += area;
     });
 
-    // Área disponível = m² das mesas livres (mesa ocupada ou em manutenção não recebe plantio)
-    const mesasLivres = mesasEstufa.filter(m => m.status_mesa === 'livre');
-    const disponivel = mesasLivres.reduce((soma, m) => soma + (parseFloat(m.area_m2) || 0), 0);
+    // Área disponível = m² das mesas fora de manutenção que ainda não estão plantados
+    const mesasLivres = mesasEstufa.filter(m => m.status_mesa !== 'manutencao');
+    const disponivel = Math.max(mesasLivres.reduce((soma, m) => soma + (parseFloat(m.area_m2) || 0), 0) - totalNaEstufa, 0);
     // A barra representa m² em cultivo + m² livres
     const base = totalNaEstufa + disponivel;
 
@@ -269,7 +256,6 @@ const ocupacaoPorEstufa = computed(() => {
       ...estufa,
       total: totalNaEstufa,
       disponivel,
-      mesasLivres: mesasLivres.length,
       porcentagemDisponivel: base > 0 ? parseFloat(((disponivel / base) * 100).toFixed(1)) : 0,
       divisoes
     };
@@ -277,18 +263,10 @@ const ocupacaoPorEstufa = computed(() => {
 });
 
 const lotesMaisProximosColheita = computed(() => {
+  // O backend já manda o ciclo calculado (dias_restantes, percentual_ciclo)
   return lotes.value
     .filter(emCultivo)
-    .map(lote => {
-      const cultura = culturas.value.find(c => c.id === lote.cultura_id);
-      if (!cultura || !(cultura.tempo_medio_colheita > 0)) return null;
-      const diasPassados = Math.max(0, Math.floor((new Date() - new Date(lote.data_plantio)) / (1000 * 60 * 60 * 24)));
-      const porcentagem = Math.min(100, Math.max(0, Math.round((diasPassados / cultura.tempo_medio_colheita) * 100)));
-      const diasRestantes = Math.max(0, cultura.tempo_medio_colheita - diasPassados);
-      return { ...lote, nomeCultura: cultura.nome_cultura, porcentagem, diasRestantes };
-    })
-    .filter(item => item !== null)
-    .sort((a, b) => b.porcentagem - a.porcentagem)
+    .sort((a, b) => a.dias_restantes - b.dias_restantes)
     .slice(0, 4);
 });
 
@@ -297,11 +275,11 @@ onMounted(async () => {
   const ouVazio = (promessa) => promessa.catch(() => []);
   try {
     [lotes.value, culturas.value, estufas.value, mesas.value, estoque.value, alertasAtivos.value] = await Promise.all([
-      ouVazio(loteService.listar()),
+      ouVazio(loteService.listar({ status: 'AT,PR' })),
       ouVazio(culturaService.listar()),
       ouVazio(estruturaService.listarEstufas()),
       ouVazio(estruturaService.listarMesas()),
-      ouVazio(estoqueService.listarMovimentacoesLote()),
+      ouVazio(estoqueService.listarMovimentacoesInsumo()),
       ouVazio(alertaService.listarAtivos()),
     ]);
   } catch (e) {

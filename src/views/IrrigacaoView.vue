@@ -389,13 +389,6 @@ onMounted(() => {
   background-color: var(--color-background, #f8fafc);
 }
 
-.tabela-card {
-  background: var(--color-surface, #ffffff);
-  border: 1px solid var(--color-border, #e2e8f0);
-  border-radius: var(--radius-lg, 12px);
-  overflow-x: auto;
-}
-
 .tabela-dados {
   width: 100%;
   border-collapse: collapse;

@@ -2,17 +2,6 @@ import apiClient from '@/services/api'
 import { extrairLista } from '@/services/apiHelpers'
 
 export const estoqueService = {
-  // --- MOVIMENTAÇÕES DE LOTE (/estoque/) ---
-  async listarMovimentacoesLote() {
-    const res = await apiClient.get('/estoque/')
-    return extrairLista(res.data)
-  },
-
-  async registrarMovimentacaoLote(dados) {
-    const res = await apiClient.post('/estoque/', dados)
-    return res.data
-  },
-
   // --- INSUMOS (/insumos/) ---
   async listarInsumos() {
     const res = await apiClient.get('/insumos/')

@@ -21,9 +21,9 @@
         <span class="nav-label">Culturas</span>
       </RouterLink>
 
-      <RouterLink to="/lotes" class="nav-item" active-class="active">
+      <RouterLink to="/producao" class="nav-item" active-class="active">
         <span class="material-symbols-outlined">yard</span>
-        <span class="nav-label">Lotes</span>
+        <span class="nav-label">Produção</span>
       </RouterLink>
 
       <RouterLink to="/colheitas" class="nav-item" active-class="active">
