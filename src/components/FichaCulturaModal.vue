@@ -58,16 +58,31 @@
 
         <div class="form-row">
           <div class="form-group">
-            <label for="ficha-umin">Umidade mínima (%) *</label>
+            <label for="ficha-umin">Umidade do ar mínima (%) *</label>
             <input id="ficha-umin" v-model.number="form.umidade_minima" type="number" min="0" max="100" step="1" />
           </div>
           <div class="form-group">
-            <label for="ficha-umax">Umidade máxima (%) *</label>
+            <label for="ficha-umax">Umidade do ar máxima (%) *</label>
             <input id="ficha-umax" v-model.number="form.umidade_maxima" type="number" min="0" max="100" step="1" />
           </div>
         </div>
         <small v-if="erros.umidade" class="erro-campo bloco-erro">{{ erros.umidade }}</small>
-        <p class="dica">Os alertas dos sensores usam essas faixas da cultura que está na mesa.</p>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="ficha-smin">Umidade do solo mínima (%) *</label>
+            <input id="ficha-smin" v-model.number="form.umidade_solo_minima" type="number" min="0" max="100" step="1" />
+          </div>
+          <div class="form-group">
+            <label for="ficha-smax">Umidade do solo máxima (%) *</label>
+            <input id="ficha-smax" v-model.number="form.umidade_solo_maxima" type="number" min="0" max="100" step="1" />
+          </div>
+        </div>
+        <small v-if="erros.umidade_solo" class="erro-campo bloco-erro">{{ erros.umidade_solo }}</small>
+        <p class="dica">
+          Os alertas dos sensores usam as faixas de temperatura e umidade do ar. A irrigação usa a do solo:
+          abaixo da mínima a mesa recebe água, até chegar à máxima.
+        </p>
 
         <div class="form-row">
           <div class="form-group">
@@ -265,7 +280,7 @@ const ABAS = [
 ]
 const CAMPOS_POR_ABA = {
   parametros: ['nome_cultura', 'tempo_medio_colheita', 'produtividade_media_kg_m2', 'temperatura', 'umidade',
-    'fator_perda_padrao_pct'],
+    'umidade_solo', 'fator_perda_padrao_pct'],
   espacamento: ['espacamento'],
   insumos: ['insumos'],
   venda: ['venda'],
@@ -293,6 +308,8 @@ function formularioInicial(c) {
     temperatura_maxima: numero(c?.temperatura_maxima, 28),
     umidade_minima: numero(c?.umidade_minima, 55),
     umidade_maxima: numero(c?.umidade_maxima, 80),
+    umidade_solo_minima: numero(c?.umidade_solo_minima, 40),
+    umidade_solo_maxima: numero(c?.umidade_solo_maxima, 65),
     espacamento_entre_plantas_cm: numero(c?.espacamento_entre_plantas_cm, 25),
     espacamento_entre_linhas_cm: numero(c?.espacamento_entre_linhas_cm, 25),
     produtividade_media_kg_m2: numero(c?.produtividade_media_kg_m2, 2),
@@ -327,6 +344,10 @@ const erros = computed(() => {
   const umidadeValida = (v) => typeof v === 'number' && v >= 0 && v <= 100
   if (!umidadeValida(f.umidade_minima) || !umidadeValida(f.umidade_maxima) || !(f.umidade_minima < f.umidade_maxima)) {
     e.umidade = 'Umidades entre 0 e 100%, com a mínima menor que a máxima.'
+  }
+  if (!umidadeValida(f.umidade_solo_minima) || !umidadeValida(f.umidade_solo_maxima)
+    || !(f.umidade_solo_maxima - f.umidade_solo_minima >= 5)) {
+    e.umidade_solo = 'Umidade do solo entre 0 e 100%, com pelo menos 5 pontos entre a mínima e a máxima.'
   }
   if (!(f.fator_perda_padrao_pct >= 0 && f.fator_perda_padrao_pct <= 100)) e.fator_perda_padrao_pct = 'Entre 0 e 100%.'
   if (!positivo(f.espacamento_entre_plantas_cm) || !positivo(f.espacamento_entre_linhas_cm)) {
