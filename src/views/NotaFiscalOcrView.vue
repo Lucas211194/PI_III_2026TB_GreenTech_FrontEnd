@@ -105,7 +105,7 @@
                 <td>
                   <select v-model="item.tipo" class="select-tabela">
                     <option value="insumo">Insumo</option>
-                    <option value="cultura">Cultura</option>
+                    <option value="muda">Muda ou semente</option>
                   </select>
                 </td>
                 <td>
@@ -167,7 +167,7 @@
     <ModalConfirmacao
       :ativo="exibirModalConfirmacao"
       titulo="Confirmar Entrada em Massa"
-      mensagem="Os itens identificados serão inseridos no estoque de acordo com o destino configurado (Insumos ou Culturas)."
+      mensagem="Os itens identificados serão inseridos no estoque como insumos (mudas e sementes entram como insumo do tipo Muda ou semente)."
       texto-confirmar="Confirmar e Gravar"
       texto-cancelar="Voltar e Revisar"
       variante="seguro"

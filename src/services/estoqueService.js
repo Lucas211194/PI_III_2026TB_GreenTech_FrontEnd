@@ -19,44 +19,18 @@ export const estoqueService = {
     return extrairLista(res.data)
   },
 
-  /**
-   * Cadastra insumo garantindo integridade de histórico:
-   * Cria o insumo com quantidade_atual: 0. Se houver quantidadeInicial > 0,
-   * dispara imediatamente uma movimentação de Entrada em /movimentacoes-insumo/.
-   */
-  async criarInsumoComSaldo(dadosInsumo, quantidadeInicial = 0) {
-    const payloadInsumo = {
+  /** Cadastra o insumo; o saldo inicial vira a primeira entrada do histórico no próprio backend. */
+  async criarInsumo(dadosInsumo, saldoInicial = 0) {
+    const res = await apiClient.post('/insumos/', {
       nome: dadosInsumo.nome,
       tipo: dadosInsumo.tipo,
       unidade: dadosInsumo.unidade,
-      quantidade_atual: 0,
       estoque_minimo: dadosInsumo.estoque_minimo,
       validade: dadosInsumo.validade || null,
       fornecedor: dadosInsumo.fornecedor || null,
-    }
-
-    const insumoCriado = await apiClient.post('/insumos/', payloadInsumo)
-
-    if (quantidadeInicial > 0) {
-      try {
-        await apiClient.post('/movimentacoes-insumo/', {
-          insumo_id: insumoCriado.data.id,
-          tipo_movimentacao: 'Entrada',
-          quantidade: quantidadeInicial,
-          motivo: 'Cadastro inicial de insumo',
-          observacoes: 'Lançamento automático de saldo inicial',
-        })
-      } catch (errMov) {
-        // Retorna o insumo criado com aviso para que a view informe o usuário
-        return {
-          ...insumoCriado.data,
-          avisoMovimentacao: 'Insumo criado, mas a movimentação de saldo inicial falhou.',
-          erroMovimentacao: errMov,
-        }
-      }
-    }
-
-    return insumoCriado.data
+      saldo_inicial: saldoInicial || undefined,
+    })
+    return res.data
   },
 
   async atualizarInsumo(id, dados) {
@@ -77,6 +51,12 @@ export const estoqueService = {
 
   async registrarMovimentacaoInsumo(dados) {
     const res = await apiClient.post('/movimentacoes-insumo/', dados)
+    return res.data
+  },
+
+  /** Desfaz com o movimento contrário; o original continua no histórico. */
+  async estornarMovimentacaoInsumo(id, motivo) {
+    const res = await apiClient.post(`/movimentacoes-insumo/${id}/estornar/`, { motivo })
     return res.data
   },
 

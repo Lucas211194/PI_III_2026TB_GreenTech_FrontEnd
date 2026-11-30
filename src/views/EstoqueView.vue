@@ -263,22 +263,36 @@
                   <th>Insumo</th>
                   <th>Tipo</th>
                   <th>Quantidade</th>
-                  <th>Motivo</th>
-                  <th>Observações</th>
+                  <th>Saldo após</th>
+                  <th>Justificativa</th>
+                  <th>Responsável</th>
+                  <th v-if="podeGerenciarInsumos">Ações</th>
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="mi in movimentacoesInsumoOrdenadas" :key="mi.id">
+                <tr v-for="mi in movimentacoesInsumoOrdenadas" :key="mi.id" :class="{ 'mov-estornada': mi.estornada }">
                   <td>{{ formatarData(mi.data_movimentacao) }}</td>
                   <td class="font-destaque">{{ obterNomeInsumo(mi.insumo_id) }}</td>
                   <td>
-                    <span :class="['badge-tipo', `tipo-${String(mi.tipo_movimentacao || '').toLowerCase()}`]">
-                      {{ mi.tipo_movimentacao }}
+                    <span :class="['badge-tipo', `tipo-${classeTipoInsumo(mi.tipo_movimentacao)}`]">
+                      {{ mi.tipo_nome }}
                     </span>
                   </td>
-                  <td>{{ formatarQuantidade(mi.quantidade) }}</td>
-                  <td>{{ mi.motivo || '-' }}</td>
-                  <td class="col-obs">{{ mi.observacoes || '-' }}</td>
+                  <td class="font-mono">{{ parseNumero(mi.quantidade) > 0 ? '+' : '' }}{{ formatarQuantidade(mi.quantidade) }} {{ mi.unidade }}</td>
+                  <td class="font-mono">{{ mi.saldo_apos != null ? formatarQuantidade(mi.saldo_apos) : '-' }}</td>
+                  <td class="col-obs" :title="mi.observacoes || ''">{{ mi.motivo || '-' }}</td>
+                  <td>{{ mi.funcionario_nome || 'Sistema' }}</td>
+                  <td v-if="podeGerenciarInsumos">
+                    <button
+                      v-if="!mi.estornada && mi.tipo_movimentacao !== 'ESTORNO'"
+                      class="btn-icon btn-alerta"
+                      title="Estornar: lança o movimento contrário e mantém este no histórico"
+                      @click="abrirEstorno(mi)"
+                    >
+                      <span class="material-symbols-outlined">undo</span>
+                    </button>
+                    <span v-else-if="mi.estornada" class="texto-estornado">Estornada</span>
+                  </td>
                 </tr>
               </tbody>
             </table>
@@ -306,6 +320,7 @@
               <option value="FE">Fertilizante (FE)</option>
               <option value="DF">Defensivo (DF)</option>
               <option value="SB">Substrato (SB)</option>
+              <option value="MU">Muda ou semente (MU)</option>
               <option value="OU">Outro (OU)</option>
             </select>
           </div>
@@ -439,7 +454,7 @@
           <select id="mov-ins-id" v-model="formMovInsumo.insumo_id" required>
             <option value="" disabled>Selecione o insumo</option>
             <option v-for="ins in insumos" :key="ins.id" :value="ins.id">
-              {{ ins.nome }} (Saldo: {{ ins.quantidade_atual }} {{ ins.unidade }})
+              {{ ins.nome }} (Saldo: {{ formatarQuantidade(ins.quantidade_atual) }} {{ ins.unidade }})
             </option>
           </select>
         </div>
@@ -449,33 +464,44 @@
             <label for="mov-ins-tipo">Tipo de Movimentação *</label>
             <select id="mov-ins-tipo" v-model="formMovInsumo.tipo_movimentacao" required>
               <!-- Entrada e Ajuste apenas para gerente/admin -->
-              <option value="Entrada" :disabled="!podeGerenciarInsumos">
-                Entrada {{ !podeGerenciarInsumos ? '(Requer perfil de Gerente/Admin)' : '' }}
+              <option value="ENTRADA_MANUAL" :disabled="!podeGerenciarInsumos">
+                Entrada manual {{ !podeGerenciarInsumos ? '(Requer perfil de Gerente/Admin)' : '' }}
               </option>
-              <option value="Saída">Saída</option>
-              <option value="Perda">Perda</option>
-              <option value="Ajuste" :disabled="!podeGerenciarInsumos">
-                Ajuste {{ !podeGerenciarInsumos ? '(Requer perfil de Gerente/Admin)' : '' }}
+              <option value="SAIDA_MANUAL">Saída manual</option>
+              <option value="PERDA">Perda</option>
+              <option value="AJUSTE" :disabled="!podeGerenciarInsumos">
+                Ajuste de inventário {{ !podeGerenciarInsumos ? '(Requer perfil de Gerente/Admin)' : '' }}
               </option>
             </select>
           </div>
 
           <div class="form-group">
-            <label for="mov-ins-qtd">Quantidade *</label>
+            <label for="mov-ins-qtd">{{ ehAjuste ? 'Diferença (+ sobra, − falta) *' : 'Quantidade *' }}</label>
             <input
               id="mov-ins-qtd"
               v-model.number="formMovInsumo.quantidade"
               type="number"
-              step="0.01"
-              min="0.01"
+              step="0.001"
+              :min="ehAjuste ? undefined : 0.001"
               required
             />
           </div>
         </div>
 
+        <p v-if="saldoPrevisto" :class="['saldo-previsto', { negativo: saldoPrevisto.valor < 0 }]">
+          Saldo após o lançamento: <strong>{{ formatarQuantidade(saldoPrevisto.valor) }} {{ saldoPrevisto.unidade }}</strong>
+          <template v-if="saldoPrevisto.valor < 0"> (saldo insuficiente: o lançamento será recusado)</template>
+        </p>
+
         <div class="form-group">
-          <label for="mov-ins-motivo">Motivo *</label>
-          <input id="mov-ins-motivo" v-model="formMovInsumo.motivo" type="text" required placeholder="Motivo do consumo ou entrada" />
+          <label for="mov-ins-motivo">Justificativa {{ justificativaObrigatoria ? '*' : '' }}</label>
+          <input
+            id="mov-ins-motivo"
+            v-model="formMovInsumo.motivo"
+            type="text"
+            :required="justificativaObrigatoria"
+            placeholder="Ex.: preparo da solução da mesa A1, frasco danificado, contagem de inventário"
+          />
         </div>
 
         <div class="form-group">
@@ -490,6 +516,26 @@
           <button type="submit" class="btn-primario" :disabled="salvando">
             <span v-if="salvando" class="spinner-sm"></span>
             {{ salvando ? 'Lançando...' : 'Confirmar Lançamento' }}
+          </button>
+        </div>
+      </form>
+    </ModalFormulario>
+
+    <ModalFormulario v-if="movParaEstornar" titulo="Estornar movimentação" estreito @fechar="movParaEstornar = null">
+      <form @submit.prevent="confirmarEstorno">
+        <p class="texto-estorno">
+          {{ movParaEstornar.tipo_nome }} de {{ formatarQuantidade(movParaEstornar.quantidade) }} {{ movParaEstornar.unidade }}
+          em {{ movParaEstornar.insumo_nome }}. O estorno lança o movimento contrário; o original continua no histórico.
+        </p>
+        <div class="form-group">
+          <label for="estorno-motivo">Justificativa *</label>
+          <input id="estorno-motivo" v-model="motivoEstorno" type="text" required placeholder="Ex.: lançado em duplicidade" />
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn-secundario" :disabled="salvando" @click="movParaEstornar = null">Cancelar</button>
+          <button type="submit" class="btn-primario" :disabled="salvando">
+            <span v-if="salvando" class="spinner-sm"></span>
+            Estornar
           </button>
         </div>
       </form>
@@ -564,7 +610,7 @@ const formMovLote = ref({
 const modalMovInsumoAberto = ref(false)
 const formMovInsumo = ref({
   insumo_id: '',
-  tipo_movimentacao: 'Saída',
+  tipo_movimentacao: 'SAIDA_MANUAL',
   quantidade: 1,
   motivo: '',
   observacoes: '',
@@ -695,12 +741,11 @@ async function salvarInsumo() {
   salvando.value = true
   try {
     if (modoEdicaoInsumo.value && formInsumo.value.id) {
-      const insAtual = insumos.value.find((i) => i.id === formInsumo.value.id)
+      // O saldo não vai no cadastro: só muda por movimentação
       await estoqueService.atualizarInsumo(formInsumo.value.id, {
         nome: formInsumo.value.nome,
         tipo: formInsumo.value.tipo,
         unidade: formInsumo.value.unidade,
-        quantidade_atual: insAtual ? insAtual.quantidade_atual : 0,
         estoque_minimo: formInsumo.value.estoque_minimo,
         validade: formInsumo.value.validade || null,
         fornecedor: formInsumo.value.fornecedor || null,
@@ -708,13 +753,8 @@ async function salvarInsumo() {
       toastStore.success('Insumo atualizado com sucesso!')
     } else {
       const qtdInicial = Number(formInsumo.value.quantidade_inicial) || 0
-      const res = await estoqueService.criarInsumoComSaldo(formInsumo.value, qtdInicial)
-
-      if (res.avisoMovimentacao) {
-        toastStore.warning(res.avisoMovimentacao)
-      } else {
-        toastStore.success('Insumo cadastrado com sucesso!')
-      }
+      await estoqueService.criarInsumo(formInsumo.value, qtdInicial)
+      toastStore.success('Insumo cadastrado com sucesso!')
     }
 
     modalInsumoAberto.value = false
@@ -727,11 +767,7 @@ async function salvarInsumo() {
 }
 
 async function excluirInsumo(ins) {
-  if (parseNumero(ins.quantidade_atual) > 0) {
-    toastStore.warning('O back-end permite exclusão apenas de insumos com saldo zerado.')
-    return
-  }
-
+  // Insumo com movimentações tem histórico e não é excluído: o backend explica o motivo
   if (!window.confirm(`Deseja realmente excluir o insumo "${ins.nome}"?`)) return
 
   try {
@@ -786,12 +822,52 @@ async function salvarMovLote() {
 function abrirModalMovInsumo(insumoId = '') {
   formMovInsumo.value = {
     insumo_id: insumoId,
-    tipo_movimentacao: 'Saída',
+    tipo_movimentacao: 'SAIDA_MANUAL',
     quantidade: 1,
     motivo: '',
     observacoes: '',
   }
   modalMovInsumoAberto.value = true
+}
+
+// Mesmas regras do EstoqueService: saída manual, perda e ajuste exigem justificativa; saldo não fica negativo
+const ehAjuste = computed(() => formMovInsumo.value.tipo_movimentacao === 'AJUSTE')
+const justificativaObrigatoria = computed(() => formMovInsumo.value.tipo_movimentacao !== 'ENTRADA_MANUAL')
+const saldoPrevisto = computed(() => {
+  const insumo = insumos.value.find((i) => i.id === formMovInsumo.value.insumo_id)
+  const quantidade = Number(formMovInsumo.value.quantidade)
+  if (!insumo || !quantidade) return null
+  const tipo = formMovInsumo.value.tipo_movimentacao
+  const efeito = tipo === 'ENTRADA_MANUAL' || tipo === 'AJUSTE' ? quantidade : -quantidade
+  return { valor: parseNumero(insumo.quantidade_atual) + efeito, unidade: insumo.unidade }
+})
+
+function classeTipoInsumo(tipo) {
+  if (tipo.startsWith('ENTRADA')) return 'entrada'
+  if (tipo.startsWith('SAIDA')) return 'saida'
+  return tipo === 'PERDA' ? 'perda' : 'ajuste'
+}
+
+const movParaEstornar = ref(null)
+const motivoEstorno = ref('')
+
+function abrirEstorno(movimento) {
+  movParaEstornar.value = movimento
+  motivoEstorno.value = ''
+}
+
+async function confirmarEstorno() {
+  salvando.value = true
+  try {
+    await estoqueService.estornarMovimentacaoInsumo(movParaEstornar.value.id, motivoEstorno.value)
+    toastStore.success('Movimentação estornada.')
+    movParaEstornar.value = null
+    await carregarTudo()
+  } catch (err) {
+    toastStore.error(mensagemDeErro(err, 'Não foi possível estornar a movimentação.'))
+  } finally {
+    salvando.value = false
+  }
 }
 
 async function salvarMovInsumo() {
@@ -989,7 +1065,6 @@ onMounted(() => {
   color: #2e7d32;
 }
 
-.tipo-saída,
 .tipo-saida {
   background-color: rgba(2, 136, 209, 0.12);
   color: #0288d1;
@@ -1004,6 +1079,30 @@ onMounted(() => {
 .tipo-ajuste {
   background-color: rgba(245, 158, 11, 0.12);
   color: #b45309;
+}
+
+.mov-estornada td {
+  color: var(--color-text-muted);
+}
+
+.texto-estornado {
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+}
+
+.saldo-previsto {
+  margin: 0 0 1rem;
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
+}
+
+.saldo-previsto.negativo {
+  color: #ef4444;
+}
+
+.texto-estorno {
+  margin: 0 0 1rem;
+  font-size: 0.9rem;
 }
 
 .col-obs {
