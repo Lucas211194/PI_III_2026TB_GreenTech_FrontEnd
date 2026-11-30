@@ -9,6 +9,11 @@ export const loteService = {
     return extrairLista(res.data)
   },
 
+  async obter(id) {
+    const res = await apiClient.get(`/lotes/${id}/`)
+    return res.data
+  },
+
   /** dados: { cultura_id, mesa_id, area_m2, data_plantio, observacoes }; baixa os insumos do plantio */
   async criar(dados) {
     const res = await apiClient.post('/lotes/', dados)

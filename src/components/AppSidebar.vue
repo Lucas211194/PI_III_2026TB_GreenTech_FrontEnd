@@ -1,83 +1,39 @@
 <template>
   <div v-if="isOpen" class="sidebar-backdrop" @click="close" aria-hidden="true"></div>
 
-  <aside id="sidebar-nav" :class="['sidebar', { 'mobile-open': isOpen }]" aria-label="Navegação Principal">
+  <aside id="sidebar-nav" :class="['sidebar', { 'mobile-open': isOpen, aberta: !recolhido }]" aria-label="Navegação Principal">
     <div class="sidebar-brand">
       <span class="material-symbols-outlined brand-icon">psychiatry</span>
       <span class="brand-text">GreenTech</span>
+      <button type="button" class="btn-recolher" :title="recolhido ? 'Manter o menu aberto' : 'Recolher o menu'"
+              :aria-label="recolhido ? 'Manter o menu aberto' : 'Recolher o menu'" @click="alternarRecolhido">
+        <span class="material-symbols-outlined">{{ recolhido ? 'left_panel_open' : 'left_panel_close' }}</span>
+      </button>
       <button type="button" class="btn-close-mobile" @click="close" aria-label="Fechar menu lateral">
         <span class="material-symbols-outlined" aria-hidden="true">close</span>
       </button>
     </div>
 
     <nav class="sidebar-nav" @click="handleNavClick">
-      <RouterLink to="/dashboard" class="nav-item" active-class="active">
-        <span class="material-symbols-outlined">dashboard</span>
-        <span class="nav-label">Dashboard</span>
-      </RouterLink>
-
-      <RouterLink to="/culturas" class="nav-item" active-class="active">
-        <span class="material-symbols-outlined">potted_plant</span>
-        <span class="nav-label">Culturas</span>
-      </RouterLink>
-
-      <RouterLink to="/producao" class="nav-item" active-class="active">
-        <span class="material-symbols-outlined">yard</span>
-        <span class="nav-label">Produção</span>
-      </RouterLink>
-
-      <RouterLink to="/colheitas" class="nav-item" active-class="active">
-        <span class="material-symbols-outlined">agriculture</span>
-        <span class="nav-label">Colheitas</span>
-      </RouterLink>
-
-      <RouterLink to="/estoque" class="nav-item" active-class="active">
-        <span class="material-symbols-outlined">inventory_2</span>
-        <span class="nav-label">Estoque</span>
-      </RouterLink>
-
-      <RouterLink to="/sensores" class="nav-item" active-class="active">
-        <span class="material-symbols-outlined">sensors</span>
-        <span class="nav-label">Sensores</span>
-      </RouterLink>
-
-      <RouterLink to="/alertas" class="nav-item" active-class="active">
-        <span class="material-symbols-outlined">warning</span>
-        <span class="nav-label">Alertas</span>
-      </RouterLink>
-
-      <RouterLink to="/irrigacao" class="nav-item" active-class="active">
-        <span class="material-symbols-outlined">water_drop</span>
-        <span class="nav-label">Irrigação</span>
-      </RouterLink>
-
-      <RouterLink to="/layout" class="nav-item" active-class="active">
-        <span class="material-symbols-outlined">grid_view</span>
-        <span class="nav-label">Layout Estufas</span>
-      </RouterLink>
-
-      <RouterLink
-        v-if="authStore.isGerente || authStore.isAdmin"
-        to="/historico"
-        class="nav-item"
-        active-class="active"
-      >
-        <span class="material-symbols-outlined">history</span>
-        <span class="nav-label">Auditoria</span>
-      </RouterLink>
-
-      <RouterLink to="/perfil" class="nav-item" active-class="active">
-        <span class="material-symbols-outlined">person</span>
-        <span class="nav-label">Perfil</span>
-      </RouterLink>
-
-      <RouterLink to="/configuracoes" class="nav-item" active-class="active">
-        <span class="material-symbols-outlined">settings</span>
-        <span class="nav-label">Configurações</span>
-      </RouterLink>
+      <div v-for="(secao, i) in secoes" :key="secao.titulo || i" class="nav-secao">
+        <span v-if="secao.titulo" class="nav-titulo">{{ secao.titulo }}</span>
+        <RouterLink v-for="item in secao.itens" :key="item.rota" :to="item.rota"
+                    :class="['nav-item', { active: ativo(item) }]" :title="tituloDo(item)">
+          <span class="icone-item">
+            <span class="material-symbols-outlined">{{ item.icone }}</span>
+            <span v-if="contador(item)" :class="['ponto', { urgente: urgente(item) }]" aria-hidden="true"></span>
+          </span>
+          <span class="nav-label">{{ item.nome }}</span>
+          <span v-if="contador(item)" :class="['contador', { urgente: urgente(item) }]">{{ contador(item) }}</span>
+        </RouterLink>
+      </div>
     </nav>
 
     <div class="sidebar-footer">
+      <RouterLink to="/perfil" class="nav-item perfil" active-class="active" @click="close">
+        <span class="material-symbols-outlined">account_circle</span>
+        <span class="nav-label">{{ nomeUsuario }}</span>
+      </RouterLink>
       <button type="button" class="btn-logout" @click="handleLogout">
         <span class="material-symbols-outlined">logout</span>
         <span class="nav-label">Sair</span>
@@ -87,12 +43,52 @@
 </template>
 
 <script setup>
-import { RouterLink } from 'vue-router'
+// Menu na ordem do ciclo de produção (config/navegacao.js), com contadores do que espera alguém
+import { computed, onMounted, onUnmounted, watch } from 'vue'
+import { RouterLink, useRoute } from 'vue-router'
+import { SECOES_MENU } from '@/config/navegacao'
+import { usePendencias } from '@/composables/usePendencias'
 import { useAuthStore } from '@/stores/auth'
 import { useSidebar } from '@/composables/useSidebar'
 
 const authStore = useAuthStore()
-const { isOpen, close } = useSidebar()
+const { isOpen, close, recolhido, alternarRecolhido } = useSidebar()
+const { pendencias, atualizar } = usePendencias()
+const route = useRoute()
+
+const ehGestor = computed(() => Boolean(authStore.isGerente || authStore.isAdmin))
+const secoes = computed(() => SECOES_MENU
+  .map((secao) => ({ ...secao, itens: secao.itens.filter((item) => !item.soGestor || ehGestor.value) }))
+  .filter((secao) => secao.itens.length))
+const nomeUsuario = computed(() => {
+  const u = authStore.dadosUsuario
+  return u.nome_completo || u.first_name || u.username || 'Meu perfil'
+})
+
+const TEXTOS = {
+  manejos: ['manejo para confirmar', 'manejos para confirmar'],
+  colheitas: ['lote para colher', 'lotes para colher'],
+  alertas: ['alerta ativo', 'alertas ativos'],
+}
+// Ativo também nas telas de dentro (ex.: /producao/lote/12 acende Produção)
+const ativo = (item) => route.path === item.rota || route.path.startsWith(`${item.rota}/`) || route.meta.menu === item.rota
+const contador = (item) => (item.pendencia ? pendencias[item.pendencia].total : 0)
+const urgente = (item) => Boolean(item.pendencia && pendencias[item.pendencia].urgente)
+function tituloDo(item) {
+  const total = contador(item)
+  if (!total) return item.nome
+  const [um, varios] = TEXTOS[item.pendencia]
+  return `${item.nome}: ${total} ${total === 1 ? um : varios}`
+}
+
+// Contadores: ao abrir, a cada troca de tela e a cada minuto
+let relogio = null
+onMounted(() => {
+  atualizar()
+  relogio = setInterval(atualizar, 60000)
+})
+onUnmounted(() => clearInterval(relogio))
+watch(() => route.path, () => atualizar())
 
 // Fecha o menu mobile ao navegar (clique em qualquer link do nav)
 function handleNavClick(event) {
@@ -127,6 +123,7 @@ async function handleLogout() {
 }
 
 .sidebar:hover,
+.sidebar.aberta,
 .sidebar:has(:focus-visible) {
   width: var(--sidebar-expanded-width, 260px);
   box-shadow: 4px 0 20px rgba(0, 0, 0, 0.08);
@@ -141,7 +138,9 @@ async function handleLogout() {
 }
 
 .sidebar:hover .brand-text,
+.sidebar.aberta .brand-text,
 .sidebar:hover .nav-label,
+.sidebar.aberta .nav-label,
 .sidebar:has(:focus-visible) .brand-text,
 .sidebar:has(:focus-visible) .nav-label {
   opacity: 1;
@@ -169,6 +168,35 @@ async function handleLogout() {
   letter-spacing: -0.025em;
 }
 
+/* Fixa aberta: ocupa o espaço dela (o conteúdo anda para o lado), sem sombra de gaveta */
+.sidebar.aberta {
+  box-shadow: none;
+}
+
+.btn-recolher {
+  margin-left: auto;
+  display: flex;
+  padding: 0.2rem;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: var(--color-text-muted, #64748b);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.btn-recolher:hover {
+  background: var(--color-background, #f8fafc);
+  color: var(--color-text, #1e293b);
+}
+
+.sidebar:hover .btn-recolher,
+.sidebar.aberta .btn-recolher,
+.btn-recolher:focus-visible {
+  opacity: 1;
+}
+
 .btn-close-mobile {
   display: none;
   margin-left: auto;
@@ -185,12 +213,108 @@ async function handleLogout() {
 
 .sidebar-nav {
   flex: 1;
-  padding: 1rem 12px;
+  padding: 0.75rem 12px;
   overflow-x: hidden;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
+  gap: 0.6rem;
+}
+
+.nav-secao {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+/* Título da seção: aparece com a sidebar aberta; recolhida, vira uma linha divisória */
+.nav-titulo {
+  position: relative;
+  height: 1.1rem;
+  padding: 0 19px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: transparent;
+  transition: color 0.2s ease;
+}
+
+.nav-titulo::before {
+  content: '';
+  position: absolute;
+  left: 19px;
+  right: 19px;
+  top: 50%;
+  border-top: 1px solid var(--color-border, #e2e8f0);
+  transition: opacity 0.2s ease;
+}
+
+.sidebar:hover .nav-titulo,
+.sidebar.aberta .nav-titulo,
+.sidebar:has(:focus-visible) .nav-titulo {
+  color: var(--color-text-muted, #64748b);
+}
+
+.sidebar:hover .nav-titulo::before,
+.sidebar.aberta .nav-titulo::before,
+.sidebar:has(:focus-visible) .nav-titulo::before {
+  opacity: 0;
+}
+
+.icone-item {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+/* Recolhida: um ponto sobre o ícone; aberta: o número ao lado do nome */
+.ponto {
+  position: absolute;
+  top: -2px;
+  right: -3px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 2px solid var(--color-surface, #fff);
+  background: var(--primary-green, #3a5a40);
+  transition: opacity 0.2s ease;
+}
+
+.contador {
+  margin-left: auto;
+  min-width: 1.4rem;
+  padding: 0.05rem 0.45rem;
+  border-radius: 999px;
+  background: rgba(58, 90, 64, 0.12);
+  color: var(--primary-green, #3a5a40);
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-align: center;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.ponto.urgente {
+  background: var(--color-warning, #bc6c25);
+}
+
+.contador.urgente {
+  background: var(--color-warning-bg, rgba(188, 108, 37, 0.15));
+  color: var(--color-warning, #bc6c25);
+}
+
+.sidebar:hover .contador,
+.sidebar.aberta .contador,
+.sidebar:has(:focus-visible) .contador {
+  opacity: 1;
+}
+
+.sidebar:hover .ponto,
+.sidebar.aberta .ponto,
+.sidebar:has(:focus-visible) .ponto {
+  opacity: 0;
 }
 
 .nav-item {
@@ -224,8 +348,16 @@ async function handleLogout() {
 }
 
 .sidebar-footer {
-  padding: 1rem 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.75rem 12px;
   border-top: 1px solid var(--color-border, #e2e8f0);
+}
+
+.perfil .nav-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .btn-logout {
@@ -251,6 +383,10 @@ async function handleLogout() {
 
 /* --- MOBILE: sidebar vira gaveta, aberta pelo MobileMenuButton --- */
 @media (max-width: 768px) {
+  .btn-recolher {
+    display: none;
+  }
+
   .sidebar {
     width: var(--sidebar-expanded-width, 260px);
     transform: translateX(-100%);
@@ -262,8 +398,18 @@ async function handleLogout() {
   }
 
   .brand-text,
-  .nav-label {
+  .nav-label,
+  .contador {
     opacity: 1;
+  }
+
+  .nav-titulo {
+    color: var(--color-text-muted, #64748b);
+  }
+
+  .nav-titulo::before,
+  .ponto {
+    opacity: 0;
   }
 
   .btn-close-mobile {

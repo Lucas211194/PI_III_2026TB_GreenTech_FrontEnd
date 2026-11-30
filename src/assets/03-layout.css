@@ -30,7 +30,8 @@
 
 /* --- CONTEÚDO PRINCIPAL --- */
 
-.sidebar:hover ~ .main-content {
+.sidebar:hover ~ .main-content,
+.sidebar.aberta ~ .main-content {
   margin-left: 260px;
 }
 

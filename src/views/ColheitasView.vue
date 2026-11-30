@@ -40,7 +40,9 @@
       <EstadoCarregamento v-if="carregando && !ordens.length" mensagem="Carregando ordens de colheita..." />
       <ErroCarregamento v-else-if="erro" :mensagem="erro" @tentar-novamente="carregar" />
       <EstadoVazio v-else-if="!ordens.length && !(filtros.status === 'PENDENTE' && prontosSemOrdem.length)" icone="agriculture"
-                   :titulo="vazio.titulo" :texto="vazio.texto" />
+                   :titulo="vazio.titulo" :texto="vazio.texto">
+        <RouterLink v-if="filtros.status === 'PENDENTE'" to="/producao" class="btn-outline">Ver a produção</RouterLink>
+      </EstadoVazio>
 
       <!-- PENDENTES -->
       <div v-else-if="filtros.status === 'PENDENTE'" class="ordens-grid">
@@ -201,6 +203,8 @@
 </template>
 
 <script setup>
+import { usePendencias } from '@/composables/usePendencias'
+import { RouterLink } from 'vue-router'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import ErroCarregamento from '@/components/ErroCarregamento.vue'
@@ -226,6 +230,7 @@ const ABAS = [
   { status: 'REALIZADA', nome: 'Realizadas', icone: 'task_alt' },
   { status: 'CANCELADA', nome: 'Canceladas', icone: 'block' },
 ]
+const { atualizar: atualizarPendencias } = usePendencias()
 const filtros = reactive({ status: 'PENDENTE', cultura: '', inicio: '', fim: '', ordering: 'prevista' })
 
 const ordens = ref([])
@@ -339,6 +344,7 @@ async function carregar() {
     pendentes.value = abertas
     realizadas.value = encerradas
     lotesEmCultivo.value = lotes
+    atualizarPendencias()
     culturas.value = cult
   } catch (err) {
     erro.value = mensagemDeErro(err, 'Não foi possível carregar as colheitas.')

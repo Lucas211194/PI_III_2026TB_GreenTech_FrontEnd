@@ -118,6 +118,7 @@
 </template>
 
 <script setup>
+import { usePendencias } from '@/composables/usePendencias'
 import EstadoVazio from '@/components/EstadoVazio.vue'
 import EstadoCarregamento from '@/components/EstadoCarregamento.vue'
 import { ref, computed, onMounted, onUnmounted } from 'vue'
@@ -128,6 +129,7 @@ import { formatarDataHora, mensagemDeErro } from '@/services/apiHelpers'
 import { useToastStore } from '@/stores/toast'
 
 const toastStore = useToastStore()
+const { atualizar: atualizarPendencias } = usePendencias()
 
 const carregando = ref(false)
 const erroCarregamento = ref('')
@@ -145,6 +147,7 @@ async function resolverNormalizados() {
   const resultados = await Promise.allSettled(lista.map((a) => alertaService.resolver(a.id)))
   const ok = lista.filter((_, i) => resultados[i].status === 'fulfilled').map((a) => a.id)
   alertas.value = alertas.value.filter((a) => !ok.includes(a.id))
+  atualizarPendencias()
   if (ok.length) toastStore.success(`${ok.length} ${ok.length === 1 ? 'alerta resolvido' : 'alertas resolvidos'}.`)
   if (ok.length < lista.length) toastStore.error('Alguns alertas não puderam ser resolvidos.')
   resolvendoTodos.value = false
@@ -160,6 +163,7 @@ async function carregarDados() {
   try {
     // Só os alertas que ainda não foram resolvidos, do mais recente para o mais antigo
     alertas.value = await alertaService.listarAtivos()
+    atualizarPendencias()
   } catch (err) {
     erroCarregamento.value = mensagemDeErro(err, 'Erro ao carregar os alertas.')
     toastStore.error(erroCarregamento.value)
@@ -174,6 +178,7 @@ async function resolverAlerta(alerta) {
     await alertaService.resolver(alerta.id)
     // Remove da lista somente após confirmação 2xx do servidor
     alertas.value = alertas.value.filter((a) => a.id !== alerta.id)
+    atualizarPendencias()
     toastStore.success('Alerta marcado como resolvido.')
   } catch (err) {
     toastStore.error(mensagemDeErro(err, 'Não foi possível resolver o alerta.'))

@@ -15,6 +15,8 @@ import PerfilView from '@/views/PerfilView.vue'
 import IrrigacaoView from '@/views/IrrigacaoView.vue'
 import GerenciadorLayoutView from '@/views/GerenciadorLayoutView.vue'
 import ConfiguracaoView from '@/views/ConfiguracaoView.vue'
+import VendasView from '@/views/VendasView.vue'
+import LoteDetalheView from '@/views/LoteDetalheView.vue'
 
 const routes = [
   {
@@ -39,6 +41,12 @@ const routes = [
     name: 'producao',
     component: ProducaoView,
     meta: { requiresAuth: true }
+  },
+  {
+    path: '/producao/lote/:id(\\d+)',
+    name: 'lote',
+    component: LoteDetalheView,
+    meta: { requiresAuth: true, menu: '/producao' }
   },
   {
     // Antiga tela de lotes: virou Produção
@@ -67,6 +75,14 @@ const routes = [
     path: '/estoque',
     name: 'estoque',
     component: EstoqueView,
+    meta: { requiresAuth: true },
+    // O produto colhido saiu do Estoque e virou a página Produto e vendas
+    beforeEnter: (to) => (to.query.aba === 'produto' ? { path: '/vendas' } : true)
+  },
+  {
+    path: '/vendas',
+    name: 'vendas',
+    component: VendasView,
     meta: { requiresAuth: true }
   },
   {

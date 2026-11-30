@@ -1,10 +1,11 @@
 <template>
-  <PageLayout title="Painel Geral" subtitle="Visão estratégica da infraestrutura, produção e próximas colheitas.">
+  <PageLayout title="Hoje" :subtitle="subtituloHoje">
     <template #header-actions>
       <WeatherWidget />
     </template>
 
     <section class="dashboard-content">
+      <PrimeirosPassos v-if="passosCarregados" :estado="passos" />
 
       <div class="kpi-grid">
         <router-link v-for="kpi in kpis" :key="kpi.rotulo" :to="kpi.link" class="sensor-card kpi-card kpi-link">
@@ -19,7 +20,59 @@
         </router-link>
       </div>
 
-      <div class="sensor-card full-width-card" style="margin-bottom: 25px;">
+      <div class="telemetry-grid">
+        <div class="sensor-card">
+          <h3 class="card-title">
+            <span class="material-symbols-outlined" style="color: var(--primary-green);">checklist</span> Para fazer hoje
+          </h3>
+
+          <EstadoVazio v-if="!tarefas.length" compacto icone="task_alt" texto="Tudo em dia: nenhum manejo, colheita ou alerta esperando alguém." />
+
+          <ul v-else class="tarefas">
+            <li v-for="t in tarefas" :key="t.chave" :class="{ urgente: t.urgente }">
+              <span class="material-symbols-outlined tarefa-icone">{{ t.icone }}</span>
+              <div class="tarefa-texto">
+                <strong>{{ t.titulo }}</strong>
+                <small>{{ t.detalhe }}</small>
+              </div>
+              <router-link :to="t.rota" class="btn-outline btn-tarefa">{{ t.acao }}</router-link>
+            </li>
+          </ul>
+        </div>
+
+        <div class="sensor-card">
+          <h3 class="card-title">
+            <span class="material-symbols-outlined" style="color: #0288d1;">history</span> Atividades Recentes
+          </h3>
+
+          <EstadoVazio v-if="movimentacoesRecentes.length === 0" compacto texto="Sem movimentações recentes registradas." />
+
+          <div v-else class="list-container">
+            <div v-for="m in movimentacoesRecentes" :key="m.id" class="activity-item">
+
+              <div class="activity-icon" :style="{ background: entrou(m) ? '#e8f5e9' : '#ffebee', color: entrou(m) ? '#2e7d32' : '#c62828' }">
+                <span class="material-symbols-outlined">{{ entrou(m) ? 'arrow_downward' : 'arrow_upward' }}</span>
+              </div>
+
+              <div class="activity-details">
+                <div class="activity-name">{{ m.insumo_nome }} — {{ m.tipo_nome }}</div>
+                <div class="activity-date">{{ new Date(m.data_movimentacao).toLocaleString('pt-BR') }}</div>
+              </div>
+
+              <div class="activity-qty" :style="{ color: entrou(m) ? '#2e7d32' : '#c62828' }">
+                {{ entrou(m) ? '+' : '' }}{{ formatarQuantidade(m.quantidade) }} {{ m.unidade }}
+              </div>
+            </div>
+          </div>
+
+          <div class="card-link-footer">
+            <router-link :to="{ path: '/estoque', query: { aba: 'mov-insumos' } }">Ver movimentações de insumos &rarr;</router-link>
+          </div>
+        </div>
+      </div>
+      <PrevisaoEstoqueWidget :limite="3" compacto />
+
+      <div class="sensor-card full-width-card" >
         <h3 class="card-title">
           <span class="material-symbols-outlined" style="color: var(--primary-dark);">pie_chart</span> Distribuição de Culturas por Estufa
         </h3>
@@ -77,74 +130,14 @@
         </div>
       </div>
 
-      <PrevisaoEstoqueWidget :limite="3" compacto />
-
-      <div class="telemetry-grid">
-        <div class="sensor-card">
-          <h3 class="card-title">
-            <span class="material-symbols-outlined" style="color: var(--primary-green);">alarm</span> Maturação e Colheitas
-          </h3>
-
-          <EstadoVazio v-if="lotesMaisProximosColheita.length === 0" compacto texto="Nenhum lote em maturação no momento." />
-
-          <div v-else class="list-container">
-            <div v-for="l in lotesMaisProximosColheita" :key="l.id" class="list-item">
-              <div class="item-header">
-                <span>{{ l.codigo }} — {{ l.cultura_nome }}</span>
-                <span :style="{ color: l.percentual_ciclo >= 90 ? '#e65100' : 'var(--primary-green)' }">{{ l.percentual_ciclo }}%</span>
-              </div>
-
-              <div class="progress-track">
-                <div class="progress-fill" :style="{ width: l.percentual_ciclo + '%', background: l.percentual_ciclo >= 90 ? '#e65100' : 'var(--primary-green)' }"></div>
-              </div>
-
-              <div class="item-footer">
-                <span>Mesa {{ l.mesa }} · {{ formatarQuantidade(l.area_m2) }} m² · {{ formatarQuantidade(l.quantidade_plantas_estimada) }} plantas</span>
-                <span v-if="l.dias_restantes > 0" style="font-weight: 600;">Faltam {{ l.dias_restantes }} dias</span>
-                <router-link v-else :to="{ path: '/colheitas', query: { lote: l.id } }" class="btn-colher">
-                  Colher agora &rarr;
-                </router-link>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div class="sensor-card">
-          <h3 class="card-title">
-            <span class="material-symbols-outlined" style="color: #0288d1;">history</span> Atividades Recentes
-          </h3>
-
-          <EstadoVazio v-if="movimentacoesRecentes.length === 0" compacto texto="Sem movimentações recentes registradas." />
-
-          <div v-else class="list-container">
-            <div v-for="m in movimentacoesRecentes" :key="m.id" class="activity-item">
-
-              <div class="activity-icon" :style="{ background: entrou(m) ? '#e8f5e9' : '#ffebee', color: entrou(m) ? '#2e7d32' : '#c62828' }">
-                <span class="material-symbols-outlined">{{ entrou(m) ? 'arrow_downward' : 'arrow_upward' }}</span>
-              </div>
-
-              <div class="activity-details">
-                <div class="activity-name">{{ m.insumo_nome }} — {{ m.tipo_nome }}</div>
-                <div class="activity-date">{{ new Date(m.data_movimentacao).toLocaleString('pt-BR') }}</div>
-              </div>
-
-              <div class="activity-qty" :style="{ color: entrou(m) ? '#2e7d32' : '#c62828' }">
-                {{ entrou(m) ? '+' : '' }}{{ formatarQuantidade(m.quantidade) }} {{ m.unidade }}
-              </div>
-            </div>
-          </div>
-
-          <div class="card-link-footer">
-            <router-link to="/estoque">Ver Histórico Completo &rarr;</router-link>
-          </div>
-        </div>
-      </div>
     </section>
   </PageLayout>
 </template>
 
 <script setup>
 import EstadoVazio from '@/components/EstadoVazio.vue'
+import PrimeirosPassos from '@/components/PrimeirosPassos.vue'
+import culturaService from '@/services/culturaService'
 import { ref, computed, onMounted } from 'vue';
 import loteService from '@/services/loteService';
 import estoqueService from '@/services/estoqueService';
@@ -162,8 +155,6 @@ const alertasAtivos = ref([]);
 
 const coresCulturas = ['#4caf50', '#0288d1', '#ab47bc', '#ff9800', '#009688', '#e91e63', '#795548', '#607d8b'];
 
-// Em cultivo = ocupando área de mesa (em cultivo ou pronto para colher)
-const emCultivo = (lote) => ['AT', 'PR'].includes(lote.status);
 const alertasCriticos = computed(() => alertasAtivos.value.filter(a => a.gravidade === 'critico').length);
 
 const entrou = (movimento) => parseFloat(movimento.quantidade) > 0;
@@ -229,13 +220,52 @@ const ocupacaoPorEstufa = computed(() => capacidade.value.map(estufa => {
     porcentagemDisponivel: porcentagem(disponivel), divisoes };
 }));
 
-const lotesMaisProximosColheita = computed(() => {
-  // O backend já manda o ciclo calculado (dias_restantes, percentual_ciclo)
-  return lotes.value
-    .filter(emCultivo)
-    .sort((a, b) => a.dias_restantes - b.dias_restantes)
-    .slice(0, 4);
-});
+// O que espera alguém hoje: cada tarefa leva à página do lote (ou à tela) onde ela é resolvida
+const tarefas = computed(() => {
+  const lista = []
+  for (const l of lotes.value.filter((x) => x.manejos_pendentes)) {
+    lista.push({ chave: `manejo-${l.id}`, icone: 'compost', urgente: l.manejo_atrasado,
+      titulo: `${l.manejos_pendentes} ${l.manejos_pendentes === 1 ? 'manejo' : 'manejos'} para confirmar · ${l.codigo}`,
+      detalhe: `${l.cultura_nome} · mesa ${l.mesa}${l.manejo_atrasado ? ' · atrasado há mais de 2 dias' : ''}`,
+      rota: `/producao/lote/${l.id}`, acao: 'Confirmar' })
+  }
+  for (const l of lotes.value.filter((x) => x.status === 'PR')) {
+    const atraso = -l.dias_restantes
+    lista.push({ chave: `colher-${l.id}`, icone: 'agriculture', urgente: atraso > 0,
+      titulo: `Colher ${l.cultura_nome} · ${l.codigo}`,
+      detalhe: atraso > 0 ? `atrasado ${atraso} ${atraso === 1 ? 'dia' : 'dias'} · mesa ${l.mesa}` : `na data hoje · mesa ${l.mesa}`,
+      rota: `/producao/lote/${l.id}`, acao: 'Colher' })
+  }
+  if (alertasAtivos.value.length) {
+    lista.push({ chave: 'alertas', icone: 'warning', urgente: alertasCriticos.value > 0,
+      titulo: `${alertasAtivos.value.length} ${alertasAtivos.value.length === 1 ? 'alerta ativo' : 'alertas ativos'}`,
+      detalhe: alertasCriticos.value ? `${alertasCriticos.value} crítico(s): clima fora da faixa` : 'clima fora da faixa das culturas',
+      rota: '/alertas', acao: 'Ver alertas' })
+  }
+  // Urgentes primeiro
+  return lista.sort((a, b) => Number(b.urgente) - Number(a.urgente))
+})
+
+const hojeTexto = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })
+const subtituloHoje = computed(() => `${hojeTexto.charAt(0).toUpperCase()}${hojeTexto.slice(1)} · o que precisa de atenção`)
+
+// Primeiros passos: o que já existe no sistema
+const passos = ref({})
+const passosCarregados = ref(false)
+async function carregarPassos() {
+  const [culturas, insumos] = await Promise.all([
+    culturaService.listar().catch(() => []), estoqueService.listarInsumos().catch(() => []),
+  ])
+  const mesasComArea = capacidade.value.some((e) => e.mesas.some((m) => parseNumero(m.area_total) > 0))
+  passos.value = {
+    estrutura: mesasComArea,
+    culturas: culturas.length > 0,
+    insumos: insumos.some((i) => parseNumero(i.quantidade_atual) > 0),
+    fichas: culturas.some((c) => c.insumos_padrao?.length),
+    plantio: Boolean(resumo.value?.lotes_em_cultivo) || lotes.value.length > 0,
+  }
+  passosCarregados.value = true
+}
 
 onMounted(async () => {
   // Cada bloco do painel aparece mesmo se outra rota falhar
@@ -248,6 +278,7 @@ onMounted(async () => {
       ouVazio(estoqueService.listarMovimentacoesInsumo()),
       ouVazio(alertaService.listarAtivos()),
     ]);
+    carregarPassos();
   } catch (e) {
     console.error("Erro ao carregar dados do Dashboard:", e);
   }
@@ -610,5 +641,44 @@ onMounted(async () => {
     flex-direction: column;
     gap: 2px;
   }
+}
+.tarefas {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tarefas li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.7rem 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.tarefa-icone {
+  color: var(--primary-green);
+}
+
+.tarefas li.urgente .tarefa-icone {
+  color: var(--color-warning);
+}
+
+.tarefa-texto {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.tarefa-texto small {
+  color: var(--color-text-muted);
+}
+
+.btn-tarefa {
+  flex-shrink: 0;
+  padding: 0.35rem 0.85rem;
+  font-size: 0.85rem;
+  text-decoration: none;
 }
 </style>

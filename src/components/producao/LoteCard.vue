@@ -3,7 +3,7 @@
     <header class="topo">
       <span class="icone"><span class="material-symbols-outlined">{{ categoria.icone }}</span></span>
       <div class="titulo">
-        <h4>{{ lote.cultura_nome }}</h4>
+        <h4><RouterLink :to="`/producao/lote/${lote.id}`" class="link-titulo">{{ lote.cultura_nome }}</RouterLink></h4>
         <small>{{ lote.codigo }} · {{ lote.mesa }}</small>
       </div>
       <span :class="['badge', status.classe]">{{ status.nome }}</span>
@@ -56,7 +56,7 @@
       <button type="button" class="btn-icon" title="Manejo: confirmar ou registrar adubação" @click="emit('manejo', lote)">
         <span class="material-symbols-outlined">compost</span>
       </button>
-      <button type="button" class="btn-icon" title="Histórico do lote" @click="emit('historico', lote)">
+      <button type="button" class="btn-icon" title="Abrir o lote: linha do tempo e detalhes" @click="emit('historico', lote)">
         <span class="material-symbols-outlined">history</span>
       </button>
       <button type="button" class="btn-icon btn-alerta" title="Registrar perda" @click="emit('perda', lote)">
@@ -68,7 +68,7 @@
       </button>
     </footer>
     <footer v-else class="acoes">
-      <button type="button" class="btn-icon" title="Histórico do lote" @click="emit('historico', lote)">
+      <button type="button" class="btn-icon" title="Abrir o lote: linha do tempo e detalhes" @click="emit('historico', lote)">
         <span class="material-symbols-outlined">history</span>
       </button>
     </footer>
@@ -77,6 +77,7 @@
 
 <script setup>
 import { computed } from 'vue'
+import { RouterLink } from 'vue-router'
 import { formatarData, formatarDataCurta, formatarQuantidade, parseNumero } from '@/services/apiHelpers'
 import { STATUS_LOTE, categoriaDe, rotuloUnidade } from '@/config/culturas'
 
@@ -290,5 +291,14 @@ const prazo = computed(() => {
   border-color: var(--color-warning);
   background: var(--color-warning-bg);
   color: var(--color-warning);
+}
+.link-titulo {
+  color: inherit;
+  text-decoration: none;
+}
+
+.link-titulo:hover {
+  color: var(--primary-green);
+  text-decoration: underline;
 }
 </style>

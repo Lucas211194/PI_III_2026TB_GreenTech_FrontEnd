@@ -47,7 +47,11 @@
         </div>
 
         <!-- VISÃO POR ESTUFA -->
-        <template v-if="filtros.visao === 'estufas'">
+        <EstadoVazio v-if="filtros.visao === 'estufas' && !capacidade.length" icone="warehouse"
+                     titulo="Nenhuma estufa cadastrada" texto="Para plantar, cadastre antes as estufas e as mesas, cada uma com a área em m².">
+          <RouterLink to="/layout" class="btn-primary">Cadastrar estufas e mesas</RouterLink>
+        </EstadoVazio>
+        <template v-else-if="filtros.visao === 'estufas'">
           <section v-for="estufa in capacidade" :key="estufa.estufa_id" class="estufa">
             <header class="estufa-cabecalho">
               <h3><span class="material-symbols-outlined">warehouse</span>{{ estufa.estufa }}</h3>
@@ -64,7 +68,7 @@
             <div v-if="lotesDaEstufa(estufa).length" class="lotes-grid">
               <LoteCard v-for="lote in lotesDaEstufa(estufa)" :key="lote.id" :lote="lote" :pode-cancelar="podeGerenciar"
                         :colhido="colhidoPorLote[lote.id] || 0"
-                        @colher="abrirColheita" @perda="abrirPerda" @historico="loteHistorico = $event" @cancelar="pedirCancelamento"
+                        @colher="abrirColheita" @perda="abrirPerda" @historico="abrirLote" @cancelar="pedirCancelamento"
                         @manejo="loteManejo = $event" />
             </div>
             <p v-else class="vazio">Nenhum lote {{ filtros.encerrados ? '' : 'em cultivo ' }}nesta estufa com esses filtros.</p>
@@ -91,7 +95,7 @@
             </thead>
             <tbody>
               <tr v-for="lote in lotes" :key="lote.id">
-                <td class="font-mono">{{ lote.codigo }}</td>
+                <td class="font-mono"><RouterLink :to="`/producao/lote/${lote.id}`" class="link-lote">{{ lote.codigo }}</RouterLink></td>
                 <td class="font-destaque">{{ lote.cultura_nome }}</td>
                 <td>{{ lote.mesa }}<small class="texto-suave"> · {{ lote.estufa_nome }}</small></td>
                 <td>{{ formatarQuantidade(lote.area_m2) }} m²</td>
@@ -114,7 +118,7 @@
                           @click="loteManejo = lote">
                     <span class="material-symbols-outlined">compost</span>
                   </button>
-                  <button class="btn-icon" title="Histórico" @click="loteHistorico = lote">
+                  <button class="btn-icon" title="Abrir o lote" @click="abrirLote(lote)">
                     <span class="material-symbols-outlined">history</span>
                   </button>
                 </td>
@@ -125,11 +129,11 @@
         </div>
 
         <!-- CALENDÁRIO -->
-        <CalendarioColheitas v-else-if="filtros.visao === 'calendario'" :lotes="lotes" @abrir="loteHistorico = $event" />
+        <CalendarioColheitas v-else-if="filtros.visao === 'calendario'" :lotes="lotes" @abrir="abrirLote" />
 
         <!-- PREVISÃO DE SAFRA E DISPONIBILIDADE -->
         <PrevisaoSafraPainel v-else-if="filtros.visao === 'previsao'" ref="painelPrevisao" :culturas="culturas"
-                             @abrir="loteHistorico = $event" />
+                             @abrir="abrirLote" />
 
         <!-- PERDAS NO CULTIVO -->
         <PerdasPainel v-else ref="painelPerdas" :culturas="culturas" />
@@ -143,7 +147,6 @@
     <PerdaModal v-if="lotePerda" :lote="lotePerda" @fechar="lotePerda = null" @salvo="aoAlterar(() => (lotePerda = null))" />
     <ManejoModal v-if="loteManejo" :lote="loteManejo" :cultura="culturaPorId[loteManejo.cultura_id]"
                  @fechar="loteManejo = null" @alterado="carregarTudo" />
-    <HistoricoLoteModal v-if="loteHistorico" :lote="loteHistorico" @fechar="loteHistorico = null" />
 
     <ModalConfirmacao
       :ativo="Boolean(loteCancelar)"
@@ -159,8 +162,9 @@
 </template>
 
 <script setup>
+import { usePendencias } from '@/composables/usePendencias'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import ErroCarregamento from '@/components/ErroCarregamento.vue'
 import EstadoCarregamento from '@/components/EstadoCarregamento.vue'
 import EstadoVazio from '@/components/EstadoVazio.vue'
@@ -171,7 +175,6 @@ import ColheitaModal from '@/components/producao/ColheitaModal.vue'
 import PerdaModal from '@/components/producao/PerdaModal.vue'
 import PerdasPainel from '@/components/producao/PerdasPainel.vue'
 import PrevisaoSafraPainel from '@/components/producao/PrevisaoSafraPainel.vue'
-import HistoricoLoteModal from '@/components/producao/HistoricoLoteModal.vue'
 import LoteCard from '@/components/producao/LoteCard.vue'
 import ManejoModal from '@/components/producao/ManejoModal.vue'
 import NovoLoteModal from '@/components/producao/NovoLoteModal.vue'
@@ -185,6 +188,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useToastStore } from '@/stores/toast'
 
 const route = useRoute()
+const { atualizar: atualizarPendencias } = usePendencias()
 const router = useRouter()
 const authStore = useAuthStore()
 const toastStore = useToastStore()
@@ -223,7 +227,8 @@ const mesaPorEstufa = reactive({})
 
 const novoLote = ref(null)
 const loteColheita = ref(null)
-const loteHistorico = ref(null)
+// O lote tem página própria: linha do tempo e todas as ações
+const abrirLote = (lote) => router.push(`/producao/lote/${lote.id}`)
 const lotePerda = ref(null)
 const loteManejo = ref(null)
 const painelPerdas = ref(null)
@@ -306,6 +311,7 @@ async function carregarTudo() {
     ordensAbertas.value = ordens
     painelPerdas.value?.carregar()
     painelPrevisao.value?.carregar()
+    atualizarPendencias()
   } catch (err) {
     erro.value = mensagemDeErro(err, 'Não foi possível carregar a produção.')
   } finally {
@@ -519,5 +525,14 @@ onMounted(carregarTudo)
     grid-template-columns: repeat(2, 1fr);
     gap: 0.75rem;
   }
+}
+.link-lote {
+  color: var(--primary-green);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.link-lote:hover {
+  text-decoration: underline;
 }
 </style>

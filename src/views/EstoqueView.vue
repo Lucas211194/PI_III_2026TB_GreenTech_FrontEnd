@@ -1,5 +1,5 @@
 <template>
-  <PageLayout title="Gestão de Estoque" subtitle="Insumos, misturas, produto colhido e o histórico de cada movimentação">
+  <PageLayout title="Insumos" subtitle="Estoque de insumos e misturas, entradas por nota fiscal e o histórico de cada movimentação">
   <template #header-actions>
     <BotaoImportarNota :abrir="route.query.importar === '1'" @importado="aoImportarNota" />
   </template>
@@ -23,14 +23,6 @@
           <span class="material-symbols-outlined">sync_alt</span>
           Movimentações de Insumos
         </button>
-        <button
-          type="button"
-          :class="['tab-btn', { active: abaAtiva === 'produto' }]"
-          @click="abaAtiva = 'produto'"
-        >
-          <span class="material-symbols-outlined">shopping_basket</span>
-          Produto colhido
-        </button>
       </div>
 
       <!-- CARREGANDO -->
@@ -45,7 +37,6 @@
 
       <!-- CONTEÚDO DAS ABAS -->
       <div v-else class="tab-content">
-        <ProdutoColhidoPainel v-if="abaAtiva === 'produto'" :pode-gerenciar="podeGerenciarInsumos" />
 
         <!-- ========================================== -->
         <!-- ABA 2: INSUMOS                             -->
@@ -140,7 +131,10 @@
               </tbody>
             </table>
           </div>
-          <EstadoVazio v-else compacto texto="Nenhum insumo encontrado no cadastro." />
+          <EstadoVazio v-else icone="inventory_2" titulo="Nenhum insumo cadastrado"
+                       texto="Importe a nota fiscal da compra ou cadastre o insumo com o saldo inicial.">
+            <BotaoImportarNota @importado="aoImportarNota" />
+          </EstadoVazio>
         </section>
 
         <!-- ========================================== -->
@@ -414,7 +408,6 @@ import PageLayout from '@/components/PageLayout.vue'
 import ErroCarregamento from '@/components/ErroCarregamento.vue'
 import PrevisaoEstoqueWidget from '@/components/PrevisaoEstoqueWidget.vue'
 import BotaoImportarNota from '@/components/estoque/BotaoImportarNota.vue'
-import ProdutoColhidoPainel from '@/components/estoque/ProdutoColhidoPainel.vue'
 import { useRoute } from 'vue-router'
 import estoqueService from '@/services/estoqueService'
 import { formatarData, formatarQuantidade, mensagemDeErro, parseNumero, rotuloPorId } from '@/services/apiHelpers'
@@ -424,7 +417,7 @@ import { useToastStore } from '@/stores/toast'
 const authStore = useAuthStore()
 const toastStore = useToastStore()
 
-const ABAS = ['insumos', 'mov-insumos', 'produto']
+const ABAS = ['insumos', 'mov-insumos']
 const route = useRoute()
 const abaAtiva = ref(ABAS.includes(route.query.aba) ? route.query.aba : 'insumos')
 // Muda a cada recarga para a previsão de estoque refletir a movimentação recém-lançada

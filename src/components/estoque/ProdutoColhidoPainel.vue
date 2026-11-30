@@ -6,8 +6,10 @@
     </div>
 
     <EstadoCarregamento v-if="carregando && !saldos.length" compacto mensagem="Carregando produto colhido..." />
-    <EstadoVazio v-else-if="!saldos.length" compacto icone="shopping_basket"
-                 texto="Nada em estoque. O produto entra aqui quando uma colheita é registrada." />
+    <EstadoVazio v-else-if="!saldos.length" icone="shopping_basket"
+                 texto="Nada em estoque. O produto entra aqui quando uma colheita é registrada.">
+      <RouterLink to="/colheitas" class="btn-outline">Ir para Colheitas</RouterLink>
+    </EstadoVazio>
     <div v-else class="tabela-card">
       <table class="tabela-padrao">
         <thead>
@@ -108,6 +110,7 @@
 <script setup>
 // Estoque do produto colhido: saldo por cultura e embalagem, venda, perda pós-colheita e estorno
 import { computed, onMounted, ref, watch } from 'vue'
+import { RouterLink } from 'vue-router'
 import EstadoCarregamento from '@/components/EstadoCarregamento.vue'
 import EstadoVazio from '@/components/EstadoVazio.vue'
 import ModalFormulario from '@/components/ModalFormulario.vue'
