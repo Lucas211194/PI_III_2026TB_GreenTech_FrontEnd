@@ -8,6 +8,9 @@
           <p class="subtitulo">Projeção do consumo de cada insumo com o modelo Prophet</p>
         </div>
       </div>
+      <div class="acoes-widget">
+      <BotaoImportarNota v-if="compacto" variante="btn-outline" compacto rotulo="Importar NF da compra"
+                         @importado="carregarPrevisoes(true)" />
       <button
         v-if="FEATURES.previsaoEstoque"
         class="btn-recarregar"
@@ -17,6 +20,7 @@
       >
         <span class="material-symbols-outlined" :class="{ 'anim-spin': carregando }">refresh</span>
       </button>
+      </div>
     </div>
 
     <!-- FLAG DESLIGADA: MÓDULO EM STAND-BY -->
@@ -108,6 +112,7 @@ import EstadoVazio from '@/components/EstadoVazio.vue'
 import EstadoCarregamento from '@/components/EstadoCarregamento.vue'
 import { ref, onMounted } from 'vue'
 import RecursoIndisponivel from '@/components/RecursoIndisponivel.vue'
+import BotaoImportarNota from '@/components/estoque/BotaoImportarNota.vue'
 import ErroCarregamento from '@/components/ErroCarregamento.vue'
 import estoqueService from '@/services/estoqueService'
 import { formatarData, mensagemDeErro, parseNumero } from '@/services/apiHelpers'
@@ -193,6 +198,8 @@ onMounted(() => {
 
 .widget-header {
   display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
   justify-content: space-between;
   align-items: flex-start;
   margin-bottom: 1.25rem;
@@ -219,6 +226,14 @@ onMounted(() => {
   margin: 0.2rem 0 0 0;
   font-size: 0.8rem;
   color: var(--color-text-muted, #64748b);
+}
+
+.acoes-widget {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  justify-content: flex-end;
 }
 
 .btn-recarregar {

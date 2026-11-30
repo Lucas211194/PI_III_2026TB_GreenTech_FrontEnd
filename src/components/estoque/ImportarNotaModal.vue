@@ -1,7 +1,9 @@
 <template>
-  <PageLayout title="Importar Nota Fiscal" subtitle="Envie o XML da NF-e (recomendado) ou o PDF do DANFE">
-  <div class="ocr-view">
+  <ModalFormulario titulo="Importar nota fiscal" amplo @fechar="fechar">
     <div class="ocr-content">
+      <p v-if="!dadosProcessados" class="subtitulo">
+        Envie o XML da NF-e (recomendado) ou o PDF do DANFE. Os itens entram no estoque como insumos.
+      </p>
       <!-- ÁREA DE UPLOAD -->
       <section v-if="!dadosProcessados" class="upload-section">
         <div
@@ -76,11 +78,12 @@
         <div class="tabela-itens-wrapper">
           <div class="table-header-actions">
             <h3>Itens Identificados</h3>
-            <button class="btn-secundario" @click="adicionarItemManual">
+            <button type="button" class="btn-outline btn-pequeno" @click="adicionarItemManual">
               <span class="material-symbols-outlined">add</span> Adicionar Item
             </button>
           </div>
 
+          <div class="rolagem-tabela">
           <table class="tabela-itens">
             <thead>
               <tr>
@@ -129,7 +132,8 @@
                 </td>
                 <td>
                   <button
-                    class="btn-icon"
+                    type="button"
+                    class="btn-icon btn-remover"
                     title="Remover Item"
                     @click="removerItem(index)"
                   >
@@ -144,14 +148,16 @@
               </tr>
             </tbody>
           </table>
+          </div>
         </div>
 
         <div class="acoes-rodape">
-          <button class="btn-perigo-outline" :disabled="salvando" @click="descartarProcessamento">
-            Descartar
+          <button type="button" class="btn-outline" :disabled="salvando" @click="descartarProcessamento">
+            Trocar arquivo
           </button>
           <button
-            class="btn-primario"
+            type="button"
+            class="btn-primary"
             :disabled="salvando || dadosNota.itens.length === 0"
             @click="abrirConfirmacao"
           >
@@ -184,20 +190,22 @@
         </div>
       </div>
     </ModalConfirmacao>
-  </div>
-  </PageLayout>
+  </ModalFormulario>
 </template>
 
 <script setup>
+// Importação de NF-e (XML ou DANFE em PDF) em janela: lê, deixa revisar os itens e grava como entrada de insumos.
+// Aberto pelo BotaoImportarNota (Estoque e previsão de esgotamento no painel).
 import EstadoCarregamento from '@/components/EstadoCarregamento.vue'
 import ModalConfirmacao from '@/components/ModalConfirmacao.vue'
+import ModalFormulario from '@/components/ModalFormulario.vue'
 import { ref, computed } from 'vue'
-import PageLayout from '@/components/PageLayout.vue'
 import estoqueService from '@/services/estoqueService'
 import { mensagemDeErro } from '@/services/apiHelpers'
 import { FEATURES } from '@/config/features'
 import { useToastStore } from '@/stores/toast'
 
+const emit = defineEmits(['fechar', 'importado'])
 const toastStore = useToastStore()
 
 const isDragOver = ref(false)
@@ -323,6 +331,10 @@ function removerItem(index) {
   dadosNota.value.itens.splice(index, 1)
 }
 
+function fechar() {
+  if (!salvando.value && !carregando.value) emit('fechar')
+}
+
 function descartarProcessamento() {
   dadosProcessados.value = false
   dadosNota.value = notaVazia()
@@ -387,7 +399,8 @@ async function confirmarGravacaoEstoque() {
     const resposta = await estoqueService.confirmarLoteNota(payload)
     toastStore.success(resposta?.mensagem || 'Itens gravados com sucesso no estoque!')
     exibirModalConfirmacao.value = false
-    descartarProcessamento()
+    emit('importado', resposta)
+    emit('fechar')
   } catch (err) {
     toastStore.error(mensagemDeErro(err, 'Erro ao gravar os itens no estoque.'))
   } finally {
@@ -398,18 +411,20 @@ async function confirmarGravacaoEstoque() {
 
 <style scoped>
 /* Remover item detectado: ícone sempre vermelho */
-.btn-icon {
+.btn-remover {
   color: var(--color-danger);
 }
 
-.upload-section {
-  margin-top: 2rem;
+.subtitulo {
+  margin: 0 0 1rem;
+  font-size: 0.9rem;
+  color: var(--color-text-muted);
 }
 
 .dropzone {
   border: 2px dashed var(--color-border);
   border-radius: var(--radius-lg);
-  padding: 4rem 2rem;
+  padding: 3rem 1.5rem;
   text-align: center;
   background-color: var(--color-surface);
   cursor: pointer;
@@ -418,7 +433,7 @@ async function confirmarGravacaoEstoque() {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  min-height: 280px;
+  min-height: 240px;
 }
 
 .dropzone:hover,
@@ -481,9 +496,9 @@ async function confirmarGravacaoEstoque() {
 .card-metadados {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 1.5rem;
+  gap: 1rem;
   background-color: var(--color-surface);
-  padding: 1.5rem;
+  padding: 1rem;
   border-radius: var(--radius-md);
   border: 1px solid var(--color-border);
   margin-bottom: 1.5rem;
@@ -517,8 +532,8 @@ async function confirmarGravacaoEstoque() {
   background-color: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
-  padding: 1.5rem;
-  margin-bottom: 2rem;
+  padding: 1rem;
+  margin-bottom: 1.5rem;
 }
 
 .table-header-actions {
@@ -528,8 +543,13 @@ async function confirmarGravacaoEstoque() {
   margin-bottom: 1rem;
 }
 
+.rolagem-tabela {
+  overflow-x: auto;
+}
+
 .tabela-itens {
   width: 100%;
+  min-width: 620px;
   border-collapse: collapse;
 }
 
@@ -564,41 +584,30 @@ async function confirmarGravacaoEstoque() {
 .acoes-rodape {
   display: flex;
   justify-content: flex-end;
-  gap: 1rem;
+  flex-wrap: wrap;
+  gap: 0.75rem;
 }
 
-.btn-primario {
-  background-color: var(--color-primary);
-  color: #fff;
-  border: none;
-  padding: 0.75rem 1.5rem;
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  font-weight: 500;
+.btn-pequeno {
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.3rem;
+  padding: 0.35rem 0.8rem;
+  font-size: 0.85rem;
 }
 
-.btn-secundario {
-  background-color: var(--color-surface);
-  border: 1px solid var(--color-border);
-  padding: 0.5rem 1rem;
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
+@media (max-width: 640px) {
+  .card-metadados {
+    grid-template-columns: 1fr;
+  }
+
+  .meta-item.full-width {
+    grid-column: auto;
+  }
 }
 
-.btn-perigo-outline {
-  background: none;
-  border: 1px solid var(--color-danger, #d32f2f);
-  color: var(--color-danger, #d32f2f);
-  padding: 0.75rem 1.5rem;
-  border-radius: var(--radius-md);
-  cursor: pointer;
-}
+
+
 
 .resumo-confirmacao {
   background-color: var(--color-background);

@@ -15,7 +15,6 @@ import PerfilView from '@/views/PerfilView.vue'
 import IrrigacaoView from '@/views/IrrigacaoView.vue'
 import GerenciadorLayoutView from '@/views/GerenciadorLayoutView.vue'
 import ConfiguracaoView from '@/views/ConfiguracaoView.vue'
-import NotaFiscalOcrView from '@/views/NotaFiscalOcrView.vue'
 
 const routes = [
   {
@@ -71,10 +70,9 @@ const routes = [
     meta: { requiresAuth: true }
   },
   {
+    // Importar NF virou janela: o link antigo abre o Estoque com ela aberta
     path: '/ocr-notas',
-    name: 'ocr-notas',
-    component: NotaFiscalOcrView,
-    meta: { requiresAuth: true }
+    redirect: { path: '/estoque', query: { importar: '1' } }
   },
   {
     path: '/alertas',

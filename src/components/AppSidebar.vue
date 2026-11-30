@@ -56,11 +56,6 @@
         <span class="nav-label">Layout Estufas</span>
       </RouterLink>
 
-      <RouterLink to="/ocr-notas" class="nav-item" active-class="active">
-        <span class="material-symbols-outlined">document_scanner</span>
-        <span class="nav-label">Importar NF</span>
-      </RouterLink>
-
       <RouterLink
         v-if="authStore.isGerente || authStore.isAdmin"
         to="/historico"

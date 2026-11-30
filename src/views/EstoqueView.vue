@@ -1,5 +1,8 @@
 <template>
   <PageLayout title="Gestão de Estoque" subtitle="Insumos, misturas, produto colhido e o histórico de cada movimentação">
+  <template #header-actions>
+    <BotaoImportarNota :abrir="route.query.importar === '1'" @importado="aoImportarNota" />
+  </template>
   <div class="estoque-view">
     <div class="estoque-container">
       <!-- NAVEGAÇÃO ENTRE ABAS -->
@@ -410,6 +413,7 @@ import { ref, computed, onMounted } from 'vue'
 import PageLayout from '@/components/PageLayout.vue'
 import ErroCarregamento from '@/components/ErroCarregamento.vue'
 import PrevisaoEstoqueWidget from '@/components/PrevisaoEstoqueWidget.vue'
+import BotaoImportarNota from '@/components/estoque/BotaoImportarNota.vue'
 import ProdutoColhidoPainel from '@/components/estoque/ProdutoColhidoPainel.vue'
 import { useRoute } from 'vue-router'
 import estoqueService from '@/services/estoqueService'
@@ -676,6 +680,9 @@ async function salvarMovInsumo() {
     salvando.value = false
   }
 }
+
+// Nota gravada: saldos, movimentações e a previsão de esgotamento mudam (carregarTudo refaz a previsão)
+const aoImportarNota = () => carregarTudo()
 
 onMounted(() => {
   carregarTudo()
