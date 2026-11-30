@@ -8,6 +8,12 @@ export const culturaService = {
     return extrairLista(res.data)
   },
 
+  /** Quanto cada cultura entrega do esperado pela ficha nas últimas colheitas encerradas */
+  async aproveitamento() {
+    const res = await apiClient.get('/cultura/aproveitamento/')
+    return res.data
+  },
+
   async criar(dados) {
     const res = await apiClient.post('/cultura/', dados)
     return res.data

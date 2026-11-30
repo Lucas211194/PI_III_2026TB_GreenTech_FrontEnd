@@ -95,6 +95,16 @@
                   <dd>{{ p.valor }}</dd>
                 </div>
               </dl>
+
+              <p v-if="realDe(cultura)" :class="['entrega', { abaixo: realDe(cultura).abaixo }]"
+                 :title="`Ficha prevê ${pct(realDe(cultura).esperado_pela_ficha)}% (perda padrão de ${formatarQuantidade(cultura.fator_perda_padrao_pct)}%)`">
+                <span class="material-symbols-outlined">{{ realDe(cultura).abaixo ? 'trending_down' : 'verified' }}</span>
+                Entrega {{ pct(realDe(cultura).aproveitamento) }}% do esperado
+                <small>nas últimas {{ realDe(cultura).colheitas }} colheitas{{ realDe(cultura).abaixo ? ', abaixo do que a ficha prevê' : '' }}</small>
+              </p>
+              <p v-else class="entrega sem-dado">
+                <span class="material-symbols-outlined">hourglass_empty</span>Sem colheitas encerradas ainda
+              </p>
             </div>
 
             <footer class="card-rodape">
@@ -152,7 +162,7 @@ import FichaCulturaModal from '@/components/FichaCulturaModal.vue'
 import ModalConfirmacao from '@/components/ModalConfirmacao.vue'
 import PageLayout from '@/components/PageLayout.vue'
 import culturaService from '@/services/culturaService'
-import { formatarQuantidade, mensagemDeErro, parseNumero } from '@/services/apiHelpers'
+import { formatarQuantidade, mensagemDeErro } from '@/services/apiHelpers'
 import { CATEGORIAS, categoriaDe } from '@/config/culturas'
 import { useAuthStore } from '@/stores/auth'
 import { useToastStore } from '@/stores/toast'
@@ -207,18 +217,21 @@ const kpis = computed(() => {
   const lista = culturasVisiveis.value
   const ciclos = lista.map((c) => c.tempo_medio_colheita)
   const semInsumos = lista.filter((c) => !c.insumos_padrao.length).length
-  const maisProdutiva = [...lista].sort(
-    (a, b) => parseNumero(b.produtividade_media_kg_m2) - parseNumero(a.produtividade_media_kg_m2),
-  )[0]
+  // Comparação justa entre culturas de peso e unidade diferentes: % do esperado pela ficha que foi colhido
+  const comHistorico = lista.filter(realDe).sort((a, b) => realDe(b).aproveitamento - realDe(a).aproveitamento)
+  const melhor = comHistorico[0]
+  const pior = comHistorico.length > 1 ? comHistorico[comHistorico.length - 1] : null
   return [
     { rotulo: 'Culturas', icone: 'potted_plant', valor: lista.length,
       detalhe: temFiltro.value ? 'atendem aos filtros' : 'no catálogo' },
     { rotulo: 'Ciclo', icone: 'calendar_month',
       valor: ciclos.length ? `${Math.min(...ciclos)}–${Math.max(...ciclos)} dias` : '—',
       detalhe: 'do mais curto ao mais longo' },
-    { rotulo: 'Maior produtividade', icone: 'trending_up',
-      valor: maisProdutiva ? `${formatarQuantidade(maisProdutiva.produtividade_media_kg_m2)} kg/m²` : '—',
-      detalhe: maisProdutiva?.nome_cultura || '' },
+    { rotulo: 'Melhor aproveitamento', icone: 'trending_up',
+      valor: melhor ? `${pct(realDe(melhor).aproveitamento)}%` : '—',
+      detalhe: melhor
+        ? `${melhor.nome_cultura}${pior ? ` · pior: ${pior.nome_cultura} ${pct(realDe(pior).aproveitamento)}%` : ''}`
+        : 'sem colheitas encerradas ainda' },
     { rotulo: 'Sem insumos padrão', icone: 'inventory_2', valor: semInsumos,
       detalhe: semInsumos ? 'o plantio não dará baixa no estoque' : 'todas com ficha completa' },
   ]
@@ -254,6 +267,23 @@ function resumoInsumos(c) {
 // Categoria fica de fora da consulta: é filtrada na tela
 const paramsDaConsulta = () =>
   Object.fromEntries(Object.entries(filtros).filter(([campo, valor]) => campo !== 'categoria' && valor !== ''))
+
+// Aproveitamento real (colhido ÷ esperado pela ficha) de cada cultura com colheitas encerradas
+const aproveitamento = ref({})
+const pct = (fracao) => formatarQuantidade(Math.round(fracao * 1000) / 10)
+function realDe(cultura) {
+  const real = aproveitamento.value[cultura.id]
+  return real ? { ...real, abaixo: real.aproveitamento < real.esperado_pela_ficha - 0.02 } : null
+}
+
+async function carregarAproveitamento() {
+  try {
+    const linhas = await culturaService.aproveitamento()
+    aproveitamento.value = Object.fromEntries(linhas.map((l) => [l.cultura_id, l]))
+  } catch {
+    aproveitamento.value = {} // o catálogo funciona sem o histórico
+  }
+}
 
 async function carregarCulturas() {
   carregando.value = true
@@ -314,7 +344,7 @@ async function confirmarExclusao() {
   }
 }
 
-onMounted(carregarCulturas)
+onMounted(() => Promise.all([carregarCulturas(), carregarAproveitamento()]))
 </script>
 
 <style scoped>
@@ -552,5 +582,35 @@ onMounted(carregarCulturas)
   .filtros .filtro-btn {
     flex-shrink: 0;
   }
+}
+.entrega {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
+  margin: 0.75rem 0 0;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--primary-green);
+}
+
+.entrega .material-symbols-outlined {
+  font-size: 1.05rem;
+}
+
+.entrega small {
+  flex-basis: 100%;
+  padding-left: 1.35rem;
+  font-weight: 400;
+  color: var(--color-text-muted);
+}
+
+.entrega.abaixo {
+  color: var(--color-warning);
+}
+
+.entrega.sem-dado {
+  font-weight: 400;
+  color: var(--color-text-muted);
 }
 </style>
