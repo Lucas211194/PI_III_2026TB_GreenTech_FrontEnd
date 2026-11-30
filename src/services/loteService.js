@@ -47,6 +47,33 @@ export const loteService = {
     return res.data
   },
 
+  /** Manejo do lote: { pendentes (sugeridos pela ficha), proximos (14 dias), historico } */
+  async manejos(id) {
+    const res = await apiClient.get(`/lotes/${id}/manejos/`)
+    return res.data
+  },
+
+  /**
+   * O operador registra o que aplicou: { insumo, quantidade, aplicado_em, observacao }.
+   * Confirmando um sugerido, mande também { item_padrao, data_prevista }.
+   */
+  async aplicar(id, dados) {
+    const res = await apiClient.post(`/lotes/${id}/aplicar/`, dados)
+    return res.data
+  },
+
+  /** Manejo sugerido que não foi feito: { item_padrao, data_prevista, motivo } */
+  async pularManejo(id, dados) {
+    const res = await apiClient.post(`/lotes/${id}/pular-manejo/`, dados)
+    return res.data
+  },
+
+  /** Quanto sai de cada produto (mistura aberta nos componentes), sem gravar: { insumo, quantidade } */
+  async previaAplicacao(dados) {
+    const res = await apiClient.post('/producao/previa-aplicacao/', dados)
+    return res.data
+  },
+
   async historico(id) {
     const res = await apiClient.get(`/lotes/${id}/historico/`)
     return res.data

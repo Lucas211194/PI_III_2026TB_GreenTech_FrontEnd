@@ -23,6 +23,13 @@
       Colheita em andamento: {{ formatarQuantidade(colhido) }} {{ unidade }} colhidos
     </div>
 
+    <button v-if="lote.manejos_pendentes" type="button" :class="['manejo-pendente', { atrasado: lote.manejo_atrasado }]"
+            @click="emit('manejo', lote)">
+      <span class="material-symbols-outlined">compost</span>
+      {{ lote.manejos_pendentes }} {{ lote.manejos_pendentes === 1 ? 'manejo para confirmar' : 'manejos para confirmar' }}
+      <small v-if="lote.manejo_atrasado">· atrasado</small>
+    </button>
+
     <div v-if="emCultivo" class="ciclo" :title="`Dia ${diaDoCiclo} de ${lote.ciclo_dias}`">
       <div class="prog-track"><div class="prog-fill" :style="{ width: `${lote.percentual_ciclo}%` }"></div></div>
       <small>{{ lote.percentual_ciclo }}% do ciclo</small>
@@ -45,6 +52,9 @@
     <footer v-if="emCultivo" class="acoes">
       <button type="button" class="btn-primary btn-pequeno" @click="emit('colher', lote)">
         <span class="material-symbols-outlined">agriculture</span> {{ colhido > 0 ? 'Continuar colheita' : 'Colher' }}
+      </button>
+      <button type="button" class="btn-icon" title="Manejo: confirmar ou registrar adubação" @click="emit('manejo', lote)">
+        <span class="material-symbols-outlined">compost</span>
       </button>
       <button type="button" class="btn-icon" title="Histórico do lote" @click="emit('historico', lote)">
         <span class="material-symbols-outlined">history</span>
@@ -76,7 +86,7 @@ const props = defineProps({
   // Soma das colheitas parciais da ordem aberta
   colhido: { type: Number, default: 0 },
 })
-const emit = defineEmits(['colher', 'perda', 'historico', 'cancelar'])
+const emit = defineEmits(['colher', 'perda', 'historico', 'cancelar', 'manejo'])
 
 const categoria = computed(() => categoriaDe(props.lote.categoria))
 const status = computed(() => STATUS_LOTE[props.lote.status] || STATUS_LOTE.AT)
@@ -256,5 +266,29 @@ const prazo = computed(() => {
   .dados {
     grid-template-columns: repeat(2, 1fr);
   }
+}
+.manejo-pendente {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.45rem 0.65rem;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: rgba(76, 175, 80, 0.08);
+  color: var(--primary-green);
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.manejo-pendente .material-symbols-outlined {
+  font-size: 1.1rem;
+}
+
+.manejo-pendente.atrasado {
+  border-color: var(--color-warning);
+  background: var(--color-warning-bg);
+  color: var(--color-warning);
 }
 </style>

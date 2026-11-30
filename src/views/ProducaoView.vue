@@ -64,7 +64,8 @@
             <div v-if="lotesDaEstufa(estufa).length" class="lotes-grid">
               <LoteCard v-for="lote in lotesDaEstufa(estufa)" :key="lote.id" :lote="lote" :pode-cancelar="podeGerenciar"
                         :colhido="colhidoPorLote[lote.id] || 0"
-                        @colher="abrirColheita" @perda="abrirPerda" @historico="loteHistorico = $event" @cancelar="pedirCancelamento" />
+                        @colher="abrirColheita" @perda="abrirPerda" @historico="loteHistorico = $event" @cancelar="pedirCancelamento"
+                        @manejo="loteManejo = $event" />
             </div>
             <p v-else class="vazio">Nenhum lote {{ filtros.encerrados ? '' : 'em cultivo ' }}nesta estufa com esses filtros.</p>
 
@@ -108,6 +109,11 @@
                   <button v-if="['AT', 'PR'].includes(lote.status)" class="btn-icon" title="Colher" @click="abrirColheita(lote)">
                     <span class="material-symbols-outlined">agriculture</span>
                   </button>
+                  <button v-if="['AT', 'PR'].includes(lote.status)" :class="['btn-icon', { 'btn-alerta': lote.manejo_atrasado }]"
+                          :title="lote.manejos_pendentes ? `${lote.manejos_pendentes} manejo(s) para confirmar` : 'Manejo'"
+                          @click="loteManejo = lote">
+                    <span class="material-symbols-outlined">compost</span>
+                  </button>
                   <button class="btn-icon" title="Histórico" @click="loteHistorico = lote">
                     <span class="material-symbols-outlined">history</span>
                   </button>
@@ -135,6 +141,8 @@
     <ColheitaModal v-if="loteColheita" :opcoes="[alvoDeLote(loteColheita, culturaPorId[loteColheita.cultura_id], ordemPorLote[loteColheita.id])]"
                    @fechar="loteColheita = null" @salvo="aoAlterar(() => (loteColheita = null))" />
     <PerdaModal v-if="lotePerda" :lote="lotePerda" @fechar="lotePerda = null" @salvo="aoAlterar(() => (lotePerda = null))" />
+    <ManejoModal v-if="loteManejo" :lote="loteManejo" :cultura="culturaPorId[loteManejo.cultura_id]"
+                 @fechar="loteManejo = null" @alterado="carregarTudo" />
     <HistoricoLoteModal v-if="loteHistorico" :lote="loteHistorico" @fechar="loteHistorico = null" />
 
     <ModalConfirmacao
@@ -165,6 +173,7 @@ import PerdasPainel from '@/components/producao/PerdasPainel.vue'
 import PrevisaoSafraPainel from '@/components/producao/PrevisaoSafraPainel.vue'
 import HistoricoLoteModal from '@/components/producao/HistoricoLoteModal.vue'
 import LoteCard from '@/components/producao/LoteCard.vue'
+import ManejoModal from '@/components/producao/ManejoModal.vue'
 import NovoLoteModal from '@/components/producao/NovoLoteModal.vue'
 import culturaService from '@/services/culturaService'
 import colheitaService from '@/services/colheitaService'
@@ -216,6 +225,7 @@ const novoLote = ref(null)
 const loteColheita = ref(null)
 const loteHistorico = ref(null)
 const lotePerda = ref(null)
+const loteManejo = ref(null)
 const painelPerdas = ref(null)
 const painelPrevisao = ref(null)
 const loteCancelar = ref(null)
@@ -248,6 +258,9 @@ const kpis = computed(() => {
     { rotulo: 'Prontos para colher', icone: 'agriculture', valor: r.prontos_para_colher,
       detalhe: r.atrasados ? `${r.atrasados} atrasados` : `${r.lotes_em_cultivo} lotes em cultivo`,
       classe: r.atrasados ? 'kpi-alerta' : '' },
+    { rotulo: 'Manejos para confirmar', icone: 'compost', valor: r.manejos_pendentes,
+      detalhe: r.manejos_atrasados ? `${r.manejos_atrasados} atrasados há mais de 2 dias` : 'sugeridos pela ficha técnica',
+      classe: r.manejos_atrasados ? 'kpi-alerta' : '' },
   ]
 })
 
