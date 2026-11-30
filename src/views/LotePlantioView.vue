@@ -141,12 +141,8 @@
               type="number"
               step="1"
               min="1"
-              :max="capacidadeMesaSelecionada || undefined"
               required
             />
-            <small v-if="capacidadeMesaSelecionada" class="dica-campo">
-              A mesa comporta até {{ capacidadeMesaSelecionada }}.
-            </small>
           </div>
 
         </div>
@@ -306,11 +302,6 @@ const formPerda = ref({ quantidade: 0, motivo: '' })
 // Mesa NF-AUTO (sem estufa) só guarda itens de nota fiscal, não recebe plantio
 const mesasDeEstufa = computed(() => mesas.value.filter((m) => m.estufa))
 
-const capacidadeMesaSelecionada = computed(() => {
-  const mesa = mesas.value.find((m) => m.id === novoLote.value.mesa_id)
-  return mesa ? Number(mesa.capacidade_maxima) : 0
-})
-
 // Mesmo critério do back-end: culturas criadas pela nota fiscal chegam com ciclo e faixa zerados
 // Mudas guardadas da mesma cultura (berçário ou compradas pela nota fiscal)
 const mudasDisponiveis = computed(() => lotes.value.filter((l) =>
@@ -331,7 +322,7 @@ function culturaConfigurada(cultura) {
 function rotuloMesa(mesa) {
   if (mesa.status_mesa === 'ocupada') return `ocupada (lote #${mesa.lote_em_cultivo})`
   if (mesa.status_mesa === 'manutencao') return 'em manutenção'
-  return `livre, até ${Number(mesa.capacidade_maxima)}`
+  return `livre, ${Number(mesa.area_m2)} m²`
 }
 
 async function carregarPermissoes() {

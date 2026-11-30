@@ -49,7 +49,7 @@
             </div>
             <div class="estufa-metricas">
               <span class="badge-capacidade">
-                Capacidade do Setor: <strong>{{ estufa.capacidade_maxima }}</strong>
+                Área do setor: <strong>{{ formatarQuantidade(estufa.area_m2) }} m²</strong>
               </span>
               <span class="badge-mesas">
                 {{ estufa.mesas.length }} mesa(s)
@@ -82,25 +82,14 @@
                   <span>{{ mesa.loteAtivo.quantidade }} {{ mesa.loteAtivo.unidade }}</span>
                 </div>
 
-                <!-- BARRA DE OCUPAÇÃO -->
-                <div class="barra-ocupacao-wrapper">
-                  <div class="barra-fundo">
-                    <div
-                      class="barra-preenchimento"
-                      :style="{ width: `${calcularPercentualOcupacao(mesa)}%` }"
-                    ></div>
-                  </div>
-                  <span class="texto-ocupacao">
-                    {{ calcularPercentualOcupacao(mesa).toFixed(0) }}% ocupado (Max: {{ mesa.capacidade_maxima }})
-                  </span>
-                </div>
+                <span class="texto-ocupacao">Área da mesa: {{ formatarQuantidade(mesa.area_m2) }} m²</span>
               </div>
 
               <!-- MESA SEM LOTE ATIVO -->
               <div v-else class="mesa-vazia">
                 <span class="material-symbols-outlined icone-vazio">crop_free</span>
                 <p>Mesa disponível</p>
-                <span class="capacidade-vazia">Capacidade: {{ mesa.capacidade_maxima }}</span>
+                <span class="capacidade-vazia">{{ formatarQuantidade(mesa.area_m2) }} m² livres</span>
               </div>
             </div>
           </div>
@@ -166,7 +155,7 @@ import EstruturaFisicaPanel from '@/components/EstruturaFisicaPanel.vue'
 import estruturaService from '@/services/estruturaService'
 import loteService from '@/services/loteService'
 import culturaService from '@/services/culturaService'
-import { mensagemDeErro, parseNumero, rotuloPorId } from '@/services/apiHelpers'
+import { formatarQuantidade, mensagemDeErro, rotuloPorId } from '@/services/apiHelpers'
 import { useToastStore } from '@/stores/toast'
 
 const toastStore = useToastStore()
@@ -236,14 +225,6 @@ const mesasSemEstufa = computed(() => {
       loteAtivo: obterLoteAtivoDaMesa(m.id),
     }))
 })
-
-function calcularPercentualOcupacao(mesa) {
-  if (!mesa.loteAtivo) return 0
-  const qtd = parseNumero(mesa.loteAtivo.quantidade)
-  const cap = parseNumero(mesa.capacidade_maxima, 1)
-  if (cap <= 0) return 0
-  return Math.min((qtd / cap) * 100, 100)
-}
 
 onMounted(() => {
   carregarDados()
@@ -416,25 +397,6 @@ onMounted(() => {
   justify-content: space-between;
   font-size: 0.8rem;
   color: var(--color-text-muted, #64748b);
-}
-
-.barra-ocupacao-wrapper {
-  margin-top: 0.25rem;
-}
-
-.barra-fundo {
-  width: 100%;
-  height: 6px;
-  background-color: #e2e8f0;
-  border-radius: 3px;
-  overflow: hidden;
-}
-
-.barra-preenchimento {
-  height: 100%;
-  background-color: var(--color-primary, #16a34a);
-  border-radius: 3px;
-  transition: width 0.3s ease;
 }
 
 .texto-ocupacao {

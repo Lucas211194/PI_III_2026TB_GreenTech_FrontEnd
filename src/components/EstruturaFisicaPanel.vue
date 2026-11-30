@@ -38,8 +38,8 @@
               <th>ID</th>
               <th>Nome / Setor</th>
               <th>Tipo de Cultivo</th>
-              <th>Capacidade Máxima</th>
-              <th>Alocada nas Mesas</th>
+              <th>Área (m²)</th>
+              <th>Ocupada por mesas</th>
               <th width="100">Ações</th>
             </tr>
           </thead>
@@ -48,10 +48,10 @@
               <td class="font-mono">#{{ est.id }}</td>
               <td class="font-destaque">{{ est.nome_setor }}</td>
               <td>{{ est.tipo_cultivo || '-' }}</td>
-              <td>{{ est.capacidade_maxima }}</td>
+              <td>{{ formatarQuantidade(est.area_m2) }} m²</td>
               <td>
-                <span :class="{ 'texto-lotada': capacidadeAlocada(est.id) >= Number(est.capacidade_maxima) }">
-                  {{ capacidadeAlocada(est.id) }} / {{ est.capacidade_maxima }}
+                <span :class="{ 'texto-lotada': areaAlocada(est.id) >= Number(est.area_m2) }">
+                  {{ formatarQuantidade(areaAlocada(est.id)) }} / {{ formatarQuantidade(est.area_m2) }} m²
                 </span>
               </td>
               <td>
@@ -80,7 +80,7 @@
               <th>ID</th>
               <th>Identificação</th>
               <th>Estufa Vinculada</th>
-              <th>Capacidade</th>
+              <th>Área (m²)</th>
               <th>Status</th>
               <th>Observações</th>
               <th width="100">Ações</th>
@@ -91,7 +91,7 @@
               <td class="font-mono">#{{ m.id }}</td>
               <td class="font-destaque">{{ m.identificacao }}</td>
               <td>{{ m.estufa_nome || obterNomeEstufa(m.estufa) }}</td>
-              <td>{{ m.capacidade_maxima }}</td>
+              <td>{{ formatarQuantidade(m.area_m2) }} m²</td>
               <td>
                 <span class="badge-status-mesa">{{ m.status_mesa || 'livre' }}</span>
               </td>
@@ -127,16 +127,17 @@
         </div>
 
         <div class="form-group">
-          <label for="est-capacidade">Capacidade Máxima *</label>
+          <label for="est-capacidade">Área útil (m²) *</label>
           <input
             id="est-capacidade"
-            v-model.number="formEstufa.capacidade_maxima"
+            v-model.number="formEstufa.area_m2"
             type="number"
-            :min="Math.max(1, minimoCapacidadeEstufa)"
+            step="0.01"
+            :min="Math.max(0.01, minimoAreaEstufa)"
             required
           />
-          <small v-if="modoEdicaoEstufa && minimoCapacidadeEstufa > 0" class="dica-capacidade">
-            As mesas já somam {{ minimoCapacidadeEstufa }}; a capacidade não pode ser menor que isso.
+          <small v-if="modoEdicaoEstufa && minimoAreaEstufa > 0" class="dica-capacidade">
+            As mesas já somam {{ formatarQuantidade(minimoAreaEstufa) }} m²; a área não pode ser menor que isso.
           </small>
         </div>
 
@@ -169,17 +170,18 @@
 
         <div class="form-row">
           <div class="form-group">
-            <label for="mesa-capacidade">Capacidade Máxima *</label>
+            <label for="mesa-capacidade">Área da mesa (m²) *</label>
             <input
               id="mesa-capacidade"
-              v-model.number="formMesa.capacidade_maxima"
+              v-model.number="formMesa.area_m2"
               type="number"
-              min="1"
+              step="0.01"
+              min="0.01"
               :max="disponivelParaMesa ?? undefined"
               required
             />
-            <small v-if="disponivelParaMesa !== null" :class="['dica-capacidade', { 'dica-erro': capacidadeMesaExcedida }]">
-              Disponível na estufa: {{ disponivelParaMesa }}
+            <small v-if="disponivelParaMesa !== null" :class="['dica-capacidade', { 'dica-erro': areaMesaExcedida }]">
+              Livre na estufa: {{ formatarQuantidade(disponivelParaMesa) }} m²
             </small>
           </div>
 
@@ -218,7 +220,7 @@ import EstadoVazio from '@/components/EstadoVazio.vue'
 import EstadoCarregamento from '@/components/EstadoCarregamento.vue'
 import { ref, computed, onMounted } from 'vue'
 import estruturaService from '@/services/estruturaService'
-import { mensagemDeErro } from '@/services/apiHelpers'
+import { formatarQuantidade, mensagemDeErro } from '@/services/apiHelpers'
 import { useToastStore } from '@/stores/toast'
 
 const emit = defineEmits(['atualizado'])
@@ -232,11 +234,11 @@ const salvando = ref(false)
 
 const modalEstufaAberto = ref(false)
 const modoEdicaoEstufa = ref(false)
-const formEstufa = ref({ id: null, nome_setor: '', tipo_cultivo: '', capacidade_maxima: 100 })
+const formEstufa = ref({ id: null, nome_setor: '', tipo_cultivo: '', area_m2: 100 })
 
 const modalMesaAberto = ref(false)
 const modoEdicaoMesa = ref(false)
-const formMesa = ref({ id: null, identificacao: '', estufa: null, capacidade_maxima: 50, status_mesa: 'livre', observacoes: '' })
+const formMesa = ref({ id: null, identificacao: '', estufa: null, area_m2: 20, status_mesa: 'livre', observacoes: '' })
 
 async function carregarDados() {
   carregando.value = true
@@ -254,16 +256,16 @@ async function carregarDados() {
   }
 }
 
-// Soma da capacidade das mesas já vinculadas à estufa (opcionalmente ignorando uma mesa, ao editar)
-function capacidadeAlocada(estufaId, ignorarMesaId = null) {
+// m² das mesas já vinculadas à estufa (opcionalmente ignorando uma mesa, ao editar)
+function areaAlocada(estufaId, ignorarMesaId = null) {
   return mesas.value
     .filter((m) => m.estufa === estufaId && m.id !== ignorarMesaId)
-    .reduce((total, m) => total + Number(m.capacidade_maxima || 0), 0)
+    .reduce((total, m) => total + Number(m.area_m2 || 0), 0)
 }
 
 // Edição de estufa: não pode ficar abaixo do que as mesas já ocupam
-const minimoCapacidadeEstufa = computed(() =>
-  formEstufa.value.id ? capacidadeAlocada(formEstufa.value.id) : 0,
+const minimoAreaEstufa = computed(() =>
+  formEstufa.value.id ? areaAlocada(formEstufa.value.id) : 0,
 )
 
 // Modal de mesa: quanto ainda cabe na estufa selecionada (null = mesa sem estufa, sem limite)
@@ -272,12 +274,12 @@ const disponivelParaMesa = computed(() => {
   if (!estufaId) return null
   const estufa = estufas.value.find((e) => e.id === estufaId)
   if (!estufa) return null
-  const livre = Number(estufa.capacidade_maxima) - capacidadeAlocada(estufaId, formMesa.value.id)
+  const livre = Number(estufa.area_m2) - areaAlocada(estufaId, formMesa.value.id)
   return Math.max(livre, 0)
 })
 
-const capacidadeMesaExcedida = computed(
-  () => disponivelParaMesa.value !== null && Number(formMesa.value.capacidade_maxima) > disponivelParaMesa.value,
+const areaMesaExcedida = computed(
+  () => disponivelParaMesa.value !== null && Number(formMesa.value.area_m2) > disponivelParaMesa.value,
 )
 
 function obterNomeEstufa(estufaId) {
@@ -289,11 +291,11 @@ function obterNomeEstufa(estufaId) {
 function abrirModalNovo() {
   if (abaInterna.value === 'estufas') {
     modoEdicaoEstufa.value = false
-    formEstufa.value = { id: null, nome_setor: '', tipo_cultivo: '', capacidade_maxima: 100 }
+    formEstufa.value = { id: null, nome_setor: '', tipo_cultivo: '', area_m2: 100 }
     modalEstufaAberto.value = true
   } else {
     modoEdicaoMesa.value = false
-    formMesa.value = { id: null, identificacao: '', estufa: estufas.value[0]?.id || null, capacidade_maxima: 50, status_mesa: 'livre', observacoes: '' }
+    formMesa.value = { id: null, identificacao: '', estufa: estufas.value[0]?.id || null, area_m2: 20, status_mesa: 'livre', observacoes: '' }
     modalMesaAberto.value = true
   }
 }
@@ -312,9 +314,9 @@ function editarMesa(m) {
 }
 
 async function salvarEstufa() {
-  if (modoEdicaoEstufa.value && Number(formEstufa.value.capacidade_maxima) < minimoCapacidadeEstufa.value) {
+  if (modoEdicaoEstufa.value && Number(formEstufa.value.area_m2) < minimoAreaEstufa.value) {
     toastStore.error(
-      `As mesas desta estufa já somam ${minimoCapacidadeEstufa.value}. A capacidade não pode ser menor que isso.`,
+      `As mesas desta estufa já somam ${minimoAreaEstufa.value} m². A área não pode ser menor que isso.`,
     )
     return
   }
@@ -338,9 +340,9 @@ async function salvarEstufa() {
 }
 
 async function salvarMesa() {
-  if (capacidadeMesaExcedida.value) {
+  if (areaMesaExcedida.value) {
     toastStore.error(
-      `A capacidade da mesa (${formMesa.value.capacidade_maxima}) excede o espaço disponível na estufa (${disponivelParaMesa.value}).`,
+      `A mesa (${formMesa.value.area_m2} m²) não cabe na área livre da estufa (${disponivelParaMesa.value} m²).`,
     )
     return
   }

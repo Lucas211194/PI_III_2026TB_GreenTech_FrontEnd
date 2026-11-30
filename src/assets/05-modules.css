@@ -209,3 +209,38 @@
 .btn-icon.btn-danger:hover { background: rgba(211, 47, 47, 0.08); color: var(--color-danger); }
 .btn-icon.btn-alerta { color: var(--color-warning); }
 .btn-icon.btn-alerta:hover { background: rgba(188, 108, 37, 0.08); }
+
+/* Abas (páginas e formulários em abas) */
+.tabs-nav {
+  display: flex;
+  gap: 0.5rem;
+  border-bottom: 1px solid var(--color-border, #e2e8f0);
+  margin-bottom: 1.5rem;
+  overflow-x: auto;
+}
+
+.tab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1.25rem;
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  color: var(--color-text-muted, #64748b);
+  font-weight: 500;
+  font-size: 0.9rem;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.2s;
+}
+
+.tab-btn:hover {
+  color: var(--color-text, #1e293b);
+}
+
+.tab-btn.active {
+  color: var(--color-primary, #16a34a);
+  border-bottom-color: var(--color-primary, #16a34a);
+  font-weight: 600;
+}

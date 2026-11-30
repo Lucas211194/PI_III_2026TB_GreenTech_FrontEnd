@@ -25,10 +25,13 @@ export const estoqueService = {
       nome: dadosInsumo.nome,
       tipo: dadosInsumo.tipo,
       unidade: dadosInsumo.unidade,
-      estoque_minimo: dadosInsumo.estoque_minimo,
+      // Mistura não tem saldo, então também não tem mínimo
+      estoque_minimo: dadosInsumo.tipo === 'MI' ? 0 : dadosInsumo.estoque_minimo,
       validade: dadosInsumo.validade || null,
       fornecedor: dadosInsumo.fornecedor || null,
       saldo_inicial: saldoInicial || undefined,
+      // Mistura: receita gravada junto com o insumo
+      componentes: dadosInsumo.tipo === 'MI' ? dadosInsumo.componentes : undefined,
     })
     return res.data
   },

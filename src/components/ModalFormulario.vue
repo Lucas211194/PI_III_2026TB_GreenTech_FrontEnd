@@ -1,6 +1,6 @@
 <template>
   <div class="modal-overlay" @click.self="emit('fechar')">
-    <div :class="['modal-card', { estreito }]" role="dialog" aria-modal="true" :aria-label="titulo">
+    <div :class="['modal-card', { estreito, largo }]" role="dialog" aria-modal="true" :aria-label="titulo">
       <header class="modal-header">
         <h3>{{ titulo }}</h3>
         <button type="button" class="btn-close" aria-label="Fechar" @click="emit('fechar')">
@@ -18,6 +18,8 @@
 defineProps({
   titulo: { type: String, required: true },
   estreito: { type: Boolean, default: false },
+  // Formulário com tabela (ex.: ficha técnica)
+  largo: { type: Boolean, default: false },
 })
 const emit = defineEmits(['fechar'])
 </script>
@@ -46,6 +48,10 @@ const emit = defineEmits(['fechar'])
 
 .estreito {
   max-width: 440px;
+}
+
+.largo {
+  max-width: 760px;
 }
 
 .modal-header {

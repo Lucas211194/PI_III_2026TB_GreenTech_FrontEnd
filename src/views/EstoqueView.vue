@@ -174,9 +174,16 @@
                       Estoque Baixo
                     </span>
                   </td>
-                  <td>{{ rotuloTipoInsumo(ins.tipo) }}</td>
-                  <td>{{ formatarQuantidade(ins.quantidade_atual) }} {{ ins.unidade }}</td>
-                  <td>{{ formatarQuantidade(ins.estoque_minimo) }} {{ ins.unidade }}</td>
+                  <td>{{ ins.tipo_nome }}</td>
+                  <template v-if="ins.tipo === 'MI'">
+                    <td colspan="2" class="texto-receita" :title="resumoReceita(ins)">
+                      Receita com {{ ins.componentes.length }} componentes (sem saldo próprio)
+                    </td>
+                  </template>
+                  <template v-else>
+                    <td>{{ formatarQuantidade(ins.quantidade_atual) }} {{ ins.unidade }}</td>
+                    <td>{{ formatarQuantidade(ins.estoque_minimo) }} {{ ins.unidade }}</td>
+                  </template>
                   <td>{{ ins.validade ? formatarData(ins.validade) : '-' }}</td>
                   <td>{{ ins.fornecedor || '-' }}</td>
                   <td v-if="podeGerenciarInsumos">
@@ -321,6 +328,7 @@
               <option value="DF">Defensivo (DF)</option>
               <option value="SB">Substrato (SB)</option>
               <option value="MU">Muda ou semente (MU)</option>
+              <option value="MI" :disabled="modoEdicaoInsumo && formInsumo.tipoOriginal !== 'MI'">Mistura / receita (MI)</option>
               <option value="OU">Outro (OU)</option>
             </select>
           </div>
@@ -331,7 +339,29 @@
           </div>
         </div>
 
-        <div class="form-row">
+        <div v-if="formInsumo.tipo === 'MI'" class="receita">
+          <p class="dica-receita">
+            A mistura não tem saldo próprio: usar {{ formInsumo.unidade || 'uma unidade' }} dela baixa cada componente na
+            quantidade abaixo (por {{ formInsumo.unidade || 'unidade' }} da mistura).
+          </p>
+          <div v-for="(comp, i) in formInsumo.componentes" :key="i" class="linha-componente">
+            <select v-model="comp.componente" required :aria-label="`Componente ${i + 1}`">
+              <option :value="null" disabled>Componente</option>
+              <option v-for="opcao in insumosSimples" :key="opcao.id" :value="opcao.id">{{ opcao.nome }}</option>
+            </select>
+            <input v-model.number="comp.quantidade_por_unidade" type="number" step="0.0001" min="0.0001" required
+                   :aria-label="`Quantidade do componente ${i + 1}`" />
+            <span class="unidade-componente">{{ insumos.find((x) => x.id === comp.componente)?.unidade || '' }}</span>
+            <button type="button" class="btn-icon btn-danger" title="Remover" @click="formInsumo.componentes.splice(i, 1)">
+              <span class="material-symbols-outlined">close</span>
+            </button>
+          </div>
+          <button type="button" class="btn-outline btn-componente" @click="adicionarComponente">
+            <span class="material-symbols-outlined">add</span> Componente
+          </button>
+        </div>
+
+        <div v-else class="form-row">
           <div class="form-group">
             <label for="ins-minimo">Estoque Mínimo *</label>
             <input
@@ -357,7 +387,7 @@
           </div>
         </div>
 
-        <div class="form-row">
+        <div v-if="formInsumo.tipo !== 'MI'" class="form-row">
           <div class="form-group">
             <label for="ins-validade">Data de Validade</label>
             <input id="ins-validade" v-model="formInsumo.validade" type="date" />
@@ -596,6 +626,7 @@ const formInsumo = ref({
   quantidade_inicial: 0,
   validade: null,
   fornecedor: '',
+  componentes: [],
 })
 
 const modalMovLoteAberto = ref(false)
@@ -669,7 +700,7 @@ const insumosFiltrados = computed(() => {
   return insumos.value.filter((ins) => {
     return (
       ins.nome.toLowerCase().includes(busca) ||
-      rotuloTipoInsumo(ins.tipo).toLowerCase().includes(busca) ||
+      (ins.tipo_nome || '').toLowerCase().includes(busca) ||
       (ins.fornecedor || '').toLowerCase().includes(busca)
     )
   })
@@ -687,24 +718,27 @@ const movimentacoesInsumoOrdenadas = computed(() => {
   )
 })
 
+// Vem calculado do backend; mistura não tem saldo próprio
 function estaAbaixoEstoqueMinimo(ins) {
-  return parseNumero(ins.quantidade_atual) <= parseNumero(ins.estoque_minimo)
+  return ins.abaixo_do_minimo
+}
+
+function resumoReceita(ins) {
+  return ins.componentes
+    .map((c) => `${c.componente_nome}: ${formatarQuantidade(c.quantidade_por_unidade)} ${c.unidade} por ${ins.unidade}`)
+    .join('\n')
+}
+
+// Componentes possíveis: insumos simples, fora o próprio insumo em edição
+const insumosSimples = computed(() => insumos.value.filter((i) => i.tipo !== 'MI' && i.id !== formInsumo.value.id))
+
+function adicionarComponente() {
+  formInsumo.value.componentes.push({ componente: null, quantidade_por_unidade: null })
 }
 
 const obterNomeCultura = (culturaId) => rotuloPorId(culturas.value, culturaId, 'nome_cultura', 'Cultura')
 
 const obterNomeInsumo = (insumoId) => rotuloPorId(insumos.value, insumoId, 'nome', 'Insumo')
-
-function rotuloTipoInsumo(tipo) {
-  const mapa = {
-    FE: 'Fertilizante',
-    DF: 'Defensivo',
-    SB: 'Substrato',
-    OU: 'Outro',
-  }
-  return mapa[tipo] || tipo
-}
-
 
 // INSUMOS
 function abrirModalNovoInsumo() {
@@ -718,6 +752,7 @@ function abrirModalNovoInsumo() {
     quantidade_inicial: 0,
     validade: null,
     fornecedor: '',
+    componentes: [],
   }
   modalInsumoAberto.value = true
 }
@@ -733,6 +768,10 @@ function editarInsumo(ins) {
     quantidade_inicial: 0,
     validade: ins.validade,
     fornecedor: ins.fornecedor || '',
+    tipoOriginal: ins.tipo,
+    componentes: ins.componentes.map((c) => ({
+      componente: c.componente, quantidade_por_unidade: parseNumero(c.quantidade_por_unidade),
+    })),
   }
   modalInsumoAberto.value = true
 }
@@ -749,6 +788,7 @@ async function salvarInsumo() {
         estoque_minimo: formInsumo.value.estoque_minimo,
         validade: formInsumo.value.validade || null,
         fornecedor: formInsumo.value.fornecedor || null,
+        ...(formInsumo.value.tipo === 'MI' ? { componentes: formInsumo.value.componentes } : {}),
       })
       toastStore.success('Insumo atualizado com sucesso!')
     } else {
@@ -898,40 +938,6 @@ onMounted(() => {
 <style scoped>
 .estoque-container {
   margin-top: 1.5rem;
-}
-
-.tabs-nav {
-  display: flex;
-  gap: 0.5rem;
-  border-bottom: 1px solid var(--color-border, #e2e8f0);
-  margin-bottom: 1.5rem;
-  overflow-x: auto;
-}
-
-.tab-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.75rem 1.25rem;
-  background: none;
-  border: none;
-  border-bottom: 2px solid transparent;
-  color: var(--color-text-muted, #64748b);
-  font-weight: 500;
-  font-size: 0.9rem;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: all 0.2s;
-}
-
-.tab-btn:hover {
-  color: var(--color-text, #1e293b);
-}
-
-.tab-btn.active {
-  color: var(--color-primary, #16a34a);
-  border-bottom-color: var(--color-primary, #16a34a);
-  font-weight: 600;
 }
 
 .toolbar-aba {
@@ -1103,6 +1109,48 @@ onMounted(() => {
 .texto-estorno {
   margin: 0 0 1rem;
   font-size: 0.9rem;
+}
+
+.texto-receita {
+  color: var(--color-text-muted);
+  font-size: 0.85rem;
+}
+
+.receita {
+  margin-bottom: 1rem;
+}
+
+.dica-receita {
+  margin: 0 0 0.75rem;
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
+}
+
+.linha-componente {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 7rem 2.5rem auto;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.linha-componente select,
+.linha-componente input {
+  padding: 0.5rem;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+}
+
+.unidade-componente {
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
+}
+
+.btn-componente {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.4rem 0.8rem;
 }
 
 .col-obs {

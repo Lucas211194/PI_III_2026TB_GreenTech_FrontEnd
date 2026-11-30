@@ -54,8 +54,8 @@
             <div class="estufa-header">
               <strong>Estufa: {{ estufa.nome_setor || `#${estufa.id}` }}</strong>
               <span class="estufa-total">
-                {{ estufa.total > 0 ? formatarQuantidade(estufa.total) + ' plantas' : 'Vazia' }}
-                <template v-if="estufa.disponivel > 0"> · {{ formatarQuantidade(estufa.disponivel) }} disponíveis</template>
+                {{ estufa.total > 0 ? formatarQuantidade(estufa.total) + ' m² em cultivo' : 'Vazia' }}
+                <template v-if="estufa.disponivel > 0"> · {{ formatarQuantidade(estufa.disponivel) }} m² livres</template>
               </span>
             </div>
 
@@ -73,7 +73,7 @@
                 v-if="estufa.disponivel > 0"
                 class="stacked-bar-segment segmento-disponivel"
                 :style="{ width: estufa.porcentagemDisponivel + '%' }"
-                :title="`Disponível: ${formatarQuantidade(estufa.disponivel)} plantas (${estufa.porcentagemDisponivel}%)`"
+                :title="`Disponível: ${formatarQuantidade(estufa.disponivel)} m² (${estufa.porcentagemDisponivel}%)`"
               >
                 <span class="segment-label" v-if="estufa.porcentagemDisponivel >= 15">Disponível</span>
               </div>
@@ -92,7 +92,7 @@
               </div>
               <div v-if="estufa.disponivel > 0" class="legend-item">
                 <span class="color-dot dot-disponivel"></span>
-                Disponível: {{ formatarQuantidade(estufa.disponivel) }} plantas em {{ estufa.mesasLivres }}
+                Disponível: {{ formatarQuantidade(estufa.disponivel) }} m² em {{ estufa.mesasLivres }}
                 {{ estufa.mesasLivres === 1 ? 'mesa livre' : 'mesas livres' }}
                 <span class="legend-pct">({{ estufa.porcentagemDisponivel }}%)</span>
               </div>
@@ -240,15 +240,17 @@ const ocupacaoPorEstufa = computed(() => {
         };
       }
 
-      const qtd = parseFloat(lote.quantidade) || 0;
-      mapCulturas[cid].quantidade += qtd;
-      totalNaEstufa += qtd;
+      // Ocupação por área: o lote ocupa a mesa inteira em que está
+      const mesa = mesasEstufa.find(m => String(m.id) === String(lote.mesa || lote.mesa_id));
+      const area = parseFloat(mesa?.area_m2) || 0;
+      mapCulturas[cid].quantidade += area;
+      totalNaEstufa += area;
     });
 
-    // Espaço disponível = capacidade das mesas livres (mesa ocupada ou em manutenção não recebe plantio)
+    // Área disponível = m² das mesas livres (mesa ocupada ou em manutenção não recebe plantio)
     const mesasLivres = mesasEstufa.filter(m => m.status_mesa === 'livre');
-    const disponivel = mesasLivres.reduce((soma, m) => soma + (parseFloat(m.capacidade_maxima) || 0), 0);
-    // A barra representa plantas em cultivo + espaço disponível
+    const disponivel = mesasLivres.reduce((soma, m) => soma + (parseFloat(m.area_m2) || 0), 0);
+    // A barra representa m² em cultivo + m² livres
     const base = totalNaEstufa + disponivel;
 
     // 4. Transforma em array calculando a % e associando a cor
