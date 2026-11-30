@@ -27,7 +27,8 @@
               <span class="material-symbols-outlined">{{ v.icone }}</span>{{ v.nome }}
             </button>
           </nav>
-          <div class="filtros-linha">
+          <!-- A aba Perdas tem filtros próprios -->
+          <div v-if="filtros.visao !== 'perdas'" class="filtros-linha">
             <label class="search-box-estoque">
               <span class="material-symbols-outlined search-icon">search</span>
               <input v-model="filtros.busca" class="search-input" type="search" placeholder="Buscar lote ou cultura" aria-label="Buscar lote ou cultura" />
@@ -63,6 +64,7 @@
 
             <div v-if="lotesDaEstufa(estufa).length" class="lotes-grid">
               <LoteCard v-for="lote in lotesDaEstufa(estufa)" :key="lote.id" :lote="lote" :pode-cancelar="podeGerenciar"
+                        :colhido="colhidoPorLote[lote.id] || 0"
                         @colher="abrirColheita" @perda="abrirPerda" @historico="loteHistorico = $event" @cancelar="pedirCancelamento" />
             </div>
             <p v-else class="vazio">Nenhum lote {{ filtros.encerrados ? '' : 'em cultivo ' }}nesta estufa com esses filtros.</p>
@@ -118,29 +120,19 @@
         </div>
 
         <!-- CALENDÁRIO -->
-        <CalendarioColheitas v-else :lotes="lotes" @abrir="loteHistorico = $event" />
+        <CalendarioColheitas v-else-if="filtros.visao === 'calendario'" :lotes="lotes" @abrir="loteHistorico = $event" />
+
+        <!-- PERDAS NO CULTIVO -->
+        <PerdasPainel v-else ref="painelPerdas" :culturas="culturas" />
       </template>
     </div>
 
     <NovoLoteModal v-if="novoLote" :culturas="culturas" :capacidade="capacidade" :mesa-inicial="novoLote.mesa"
                    @fechar="novoLote = null" @salvo="aoAlterar(() => (novoLote = null))" />
-    <ColheitaModal v-if="loteColheita" :lotes="[loteColheita]" :perda-padrao-por-cultura="perdaPadraoPorCultura"
+    <ColheitaModal v-if="loteColheita" :opcoes="[alvoDeLote(loteColheita, culturaPorId[loteColheita.cultura_id], ordemPorLote[loteColheita.id])]"
                    @fechar="loteColheita = null" @salvo="aoAlterar(() => (loteColheita = null))" />
+    <PerdaModal v-if="lotePerda" :lote="lotePerda" @fechar="lotePerda = null" @salvo="aoAlterar(() => (lotePerda = null))" />
     <HistoricoLoteModal v-if="loteHistorico" :lote="loteHistorico" @fechar="loteHistorico = null" />
-
-    <ModalFormulario v-if="lotePerda" :titulo="`Perda total do lote ${lotePerda.codigo}`" estreito @fechar="lotePerda = null">
-      <form @submit.prevent="confirmarPerda">
-        <p class="texto-suave">O lote é encerrado como perdido e a área da mesa fica livre. Perdas parciais chegam com as ordens de colheita.</p>
-        <div class="form-group">
-          <label for="perda-motivo">Motivo *</label>
-          <input id="perda-motivo" v-model="motivoPerda" type="text" required placeholder="Ex.: infestação de pulgão" />
-        </div>
-        <div class="modal-actions">
-          <button type="button" class="btn-outline" :disabled="processando" @click="lotePerda = null">Cancelar</button>
-          <button type="submit" class="btn-primary" :disabled="processando">Registrar perda</button>
-        </div>
-      </form>
-    </ModalFormulario>
 
     <ModalConfirmacao
       :ativo="Boolean(loteCancelar)"
@@ -162,15 +154,18 @@ import ErroCarregamento from '@/components/ErroCarregamento.vue'
 import EstadoCarregamento from '@/components/EstadoCarregamento.vue'
 import EstadoVazio from '@/components/EstadoVazio.vue'
 import ModalConfirmacao from '@/components/ModalConfirmacao.vue'
-import ModalFormulario from '@/components/ModalFormulario.vue'
 import PageLayout from '@/components/PageLayout.vue'
 import CalendarioColheitas from '@/components/producao/CalendarioColheitas.vue'
 import ColheitaModal from '@/components/producao/ColheitaModal.vue'
+import PerdaModal from '@/components/producao/PerdaModal.vue'
+import PerdasPainel from '@/components/producao/PerdasPainel.vue'
 import HistoricoLoteModal from '@/components/producao/HistoricoLoteModal.vue'
 import LoteCard from '@/components/producao/LoteCard.vue'
 import NovoLoteModal from '@/components/producao/NovoLoteModal.vue'
 import culturaService from '@/services/culturaService'
+import colheitaService from '@/services/colheitaService'
 import loteService from '@/services/loteService'
+import { alvoDeLote } from '@/config/producao'
 import { formatarData, formatarQuantidade, mensagemDeErro, parseNumero } from '@/services/apiHelpers'
 import { STATUS_LOTE, rotuloUnidade } from '@/config/culturas'
 import { useAuthStore } from '@/stores/auth'
@@ -185,6 +180,7 @@ const VISOES = [
   { id: 'estufas', nome: 'Por estufa', icone: 'warehouse' },
   { id: 'lista', nome: 'Lista', icone: 'table_rows' },
   { id: 'calendario', nome: 'Calendário', icone: 'calendar_month' },
+  { id: 'perdas', nome: 'Perdas', icone: 'heart_broken' },
 ]
 const ORDENACOES = [
   { valor: 'colheita', nome: 'Colheita mais próxima' },
@@ -213,13 +209,16 @@ const novoLote = ref(null)
 const loteColheita = ref(null)
 const loteHistorico = ref(null)
 const lotePerda = ref(null)
-const motivoPerda = ref('')
+const painelPerdas = ref(null)
 const loteCancelar = ref(null)
 
 const podeGerenciar = computed(() => Boolean(authStore.isGerente || authStore.isAdmin))
-const perdaPadraoPorCultura = computed(() =>
-  Object.fromEntries(culturas.value.map((c) => [c.id, parseNumero(c.fator_perda_padrao_pct)])))
-
+const ordensAbertas = ref([])
+const culturaPorId = computed(() => Object.fromEntries(culturas.value.map((c) => [c.id, c])))
+// Ordem aberta de cada lote: traz o que já foi colhido nas colheitas parciais
+const ordemPorLote = computed(() => Object.fromEntries(ordensAbertas.value.map((o) => [o.lote, o])))
+const colhidoPorLote = computed(() =>
+  Object.fromEntries(ordensAbertas.value.map((o) => [o.lote, parseNumero(o.colhido_ate_agora)])))
 function textoPrevisao(janela) {
   const partes = []
   if (parseNumero(janela.KG)) partes.push(`${formatarQuantidade(janela.KG)} kg`)
@@ -274,14 +273,17 @@ async function carregarTudo() {
   carregando.value = true
   erro.value = ''
   try {
-    const [r, cap, lista, cult] = await Promise.all([
+    const [r, cap, lista, cult, ordens] = await Promise.all([
       loteService.resumo(), loteService.capacidade(), loteService.listar(paramsDosLotes()), culturaService.listar(),
+      colheitaService.listarOrdens({ status: 'PENDENTE' }),
     ])
     resumo.value = r
     capacidade.value = cap
     cap.forEach((e) => { if (!(e.estufa_id in mesaPorEstufa)) mesaPorEstufa[e.estufa_id] = '' })
     lotes.value = lista
     culturas.value = cult
+    ordensAbertas.value = ordens
+    painelPerdas.value?.carregar()
   } catch (err) {
     erro.value = mensagemDeErro(err, 'Não foi possível carregar a produção.')
   } finally {
@@ -315,20 +317,6 @@ function abrirColheita(lote) {
 
 function abrirPerda(lote) {
   lotePerda.value = lote
-  motivoPerda.value = ''
-}
-
-async function confirmarPerda() {
-  processando.value = true
-  try {
-    await loteService.registrarPerda(lotePerda.value.id, motivoPerda.value)
-    toastStore.success(`Perda do lote ${lotePerda.value.codigo} registrada.`)
-    await aoAlterar(() => (lotePerda.value = null))
-  } catch (err) {
-    toastStore.error(mensagemDeErro(err, 'Não foi possível registrar a perda.'))
-  } finally {
-    processando.value = false
-  }
 }
 
 function pedirCancelamento(lote) {

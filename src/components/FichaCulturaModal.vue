@@ -191,6 +191,44 @@
         </div>
       </section>
 
+      <!-- ABA 4: VENDA -->
+      <section v-show="abaAtiva === 'venda'">
+        <p class="dica">
+          Embalagens em que a cultura é vendida. Na colheita, o total informado é convertido nelas
+          (ex.: 10 kg em bandejas de 250 g = 40 bandejas) e entra assim no estoque do produto.
+        </p>
+        <div v-if="form.unidades_venda.length" class="tabela-wrapper">
+          <table class="tabela-insumos">
+            <thead><tr><th>Embalagem</th><th>Quanto vai em cada uma</th><th>Padrão</th><th></th></tr></thead>
+            <tbody>
+              <tr v-for="(u, i) in form.unidades_venda" :key="u.chave">
+                <td><input v-model="u.nome" type="text" placeholder="Ex.: Bandeja 250 g" :aria-label="`Nome da embalagem ${i + 1}`" /></td>
+                <td>
+                  <div class="campo-unidade">
+                    <input v-model.number="u.quantidade_base" type="number" min="0.001" step="0.001" :aria-label="`Quantidade da embalagem ${i + 1}`" />
+                    <span>{{ unidadeBase }}</span>
+                  </div>
+                </td>
+                <td class="col-padrao">
+                  <input type="radio" name="embalagem-padrao" :checked="u.padrao" :aria-label="`Embalagem ${i + 1} é a padrão`" @change="marcarPadrao(u)" />
+                </td>
+                <td>
+                  <button type="button" class="btn-icon btn-danger" title="Remover" @click="form.unidades_venda.splice(i, 1)">
+                    <span class="material-symbols-outlined">close</span>
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p v-else class="dica">Sem embalagens: a colheita entra no estoque a granel ({{ unidadeBase }}).</p>
+        <small v-if="erros.venda" class="erro-campo bloco-erro">{{ erros.venda }}</small>
+        <button type="button" class="btn-outline btn-adicionar" @click="adicionarEmbalagem">
+          <span class="material-symbols-outlined">add</span> Adicionar embalagem
+        </button>
+        <p class="dica">Embalagem já usada em colheita ou estoque, se removida, fica só no histórico.</p>
+      </section>
+
       <div class="modal-actions">
         <button type="button" class="btn-outline" :disabled="salvando" @click="fechar">Cancelar</button>
         <button type="submit" class="btn-primary" :disabled="salvando">
@@ -223,12 +261,14 @@ const ABAS = [
   { id: 'parametros', nome: 'Parâmetros', icone: 'tune' },
   { id: 'espacamento', nome: 'Espaçamento', icone: 'grid_4x4' },
   { id: 'insumos', nome: 'Insumos padrão', icone: 'inventory_2' },
+  { id: 'venda', nome: 'Venda', icone: 'sell' },
 ]
 const CAMPOS_POR_ABA = {
   parametros: ['nome_cultura', 'tempo_medio_colheita', 'produtividade_media_kg_m2', 'temperatura', 'umidade',
     'fator_perda_padrao_pct'],
   espacamento: ['espacamento'],
   insumos: ['insumos'],
+  venda: ['venda'],
 }
 const MAX_PLANTAS_DESENHADAS = 120
 
@@ -259,6 +299,9 @@ function formularioInicial(c) {
     fator_perda_padrao_pct: numero(c?.fator_perda_padrao_pct, 10),
     unidade_base: c?.unidade_base || 'KG',
     insumos_padrao: (c?.insumos_padrao || []).map(linha),
+    unidades_venda: (c?.unidades_venda || []).map((u) => ({
+      chave: proximaChave++, id: u.id, nome: u.nome, quantidade_base: parseNumero(u.quantidade_base), padrao: u.padrao,
+    })),
   }
 }
 
@@ -300,6 +343,14 @@ const erros = computed(() => {
     if (e.insumos) break
     vistos.add(chave)
   }
+  const nomes = new Set()
+  for (const [i, u] of f.unidades_venda.entries()) {
+    if (!u.nome?.trim()) e.venda = `Embalagem ${i + 1}: informe o nome.`
+    else if (!positivo(u.quantidade_base)) e.venda = `Embalagem ${i + 1}: informe quanto vai em cada uma.`
+    else if (nomes.has(u.nome.trim().toLowerCase())) e.venda = `Embalagem ${i + 1}: nome repetido.`
+    if (e.venda) break
+    nomes.add(u.nome.trim().toLowerCase())
+  }
   return e
 })
 
@@ -340,14 +391,29 @@ function adicionarInsumo() {
   form.value.insumos_padrao.push(linha())
 }
 
+function adicionarEmbalagem() {
+  const lista = form.value.unidades_venda
+  lista.push({ chave: proximaChave++, id: null, nome: '', quantidade_base: null, padrao: !lista.length })
+}
+
+// Só uma padrão: marcar uma desmarca as outras
+function marcarPadrao(alvo) {
+  form.value.unidades_venda.forEach((u) => { u.padrao = u === alvo })
+}
+
+const unidadeBase = computed(() => (form.value.unidade_base === 'UN' ? 'unidades' : 'kg'))
+
 function fechar() {
   if (!salvando.value) emit('fechar')
 }
 
 function payload() {
-  const { insumos_padrao: itens, ...campos } = form.value
+  const { insumos_padrao: itens, unidades_venda: embalagens, ...campos } = form.value
   return {
     ...campos,
+    unidades_venda: embalagens.map(({ id, nome, quantidade_base, padrao }) => ({
+      ...(id ? { id } : {}), nome: nome.trim(), quantidade_base, padrao,
+    })),
     insumos_padrao: itens.map((item) => ({
       insumo: item.insumo,
       quantidade_por_m2: item.quantidade_por_m2,
@@ -506,6 +572,14 @@ onMounted(async () => {
   border: 1px solid var(--color-border);
   border-radius: 8px;
   font-size: 0.85rem;
+}
+
+.col-padrao {
+  text-align: center;
+}
+
+.tabela-insumos .col-padrao input {
+  width: auto;
 }
 
 .tabela-insumos .sel-fase {

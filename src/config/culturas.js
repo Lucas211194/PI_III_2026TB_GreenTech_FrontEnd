@@ -26,3 +26,20 @@ export const STATUS_LOTE = {
   CO: { nome: 'Colhido', classe: 'badge-neutro' },
   PE: { nome: 'Perdido', classe: 'badge-out' },
 }
+
+// Motivos de perda no cultivo (PerdaProducao.Motivo no backend)
+export const MOTIVOS_PERDA = [
+  { valor: 'PRAGA', nome: 'Praga', icone: 'pest_control' },
+  { valor: 'DOENCA', nome: 'Doença', icone: 'coronavirus' },
+  { valor: 'CLIMA', nome: 'Clima', icone: 'thunderstorm' },
+  { valor: 'MANUSEIO', nome: 'Manuseio', icone: 'back_hand' },
+  { valor: 'IRRIGACAO', nome: 'Irrigação', icone: 'water_drop' },
+  { valor: 'OUTRO', nome: 'Outro', icone: 'more_horiz' },
+]
+
+// Status da ordem de colheita
+export const STATUS_ORDEM = {
+  PENDENTE: { nome: 'Pendente', classe: 'badge-low' },
+  REALIZADA: { nome: 'Realizada', classe: 'badge-good' },
+  CANCELADA: { nome: 'Cancelada', classe: 'badge-neutro' },
+}

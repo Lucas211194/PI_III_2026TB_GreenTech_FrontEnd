@@ -4,7 +4,7 @@
       <span class="icone"><span class="material-symbols-outlined">{{ categoria.icone }}</span></span>
       <div class="titulo">
         <h4>{{ lote.cultura_nome }}</h4>
-        <small>{{ lote.codigo }} · mesa {{ lote.mesa }}</small>
+        <small>{{ lote.codigo }} · {{ lote.mesa }}</small>
       </div>
       <span :class="['badge', status.classe]">{{ status.nome }}</span>
     </header>
@@ -15,6 +15,11 @@
         <strong>{{ prazo.texto }}</strong>
         <small>colheita prevista {{ formatarData(lote.data_prevista_colheita) }}</small>
       </div>
+    </div>
+
+    <div v-if="colhido > 0" class="andamento">
+      <span class="material-symbols-outlined">agriculture</span>
+      Colheita em andamento: {{ formatarQuantidade(colhido) }} {{ unidade }} colhidos
     </div>
 
     <div v-if="emCultivo" class="ciclo" :title="`Dia ${diaDoCiclo} de ${lote.ciclo_dias}`">
@@ -31,17 +36,22 @@
       </div>
     </dl>
 
+    <p v-if="perda > 0" class="perdas" :title="`Já descontado do esperado (pela ficha: ${formatarQuantidade(lote.expectativa_producao)} ${unidade})`">
+      <span class="material-symbols-outlined">trending_down</span>
+      Perdas no cultivo: {{ formatarQuantidade(perda) }} {{ unidade }}
+    </p>
+
     <footer v-if="emCultivo" class="acoes">
       <button type="button" class="btn-primary btn-pequeno" @click="emit('colher', lote)">
-        <span class="material-symbols-outlined">agriculture</span> Colher
+        <span class="material-symbols-outlined">agriculture</span> {{ colhido > 0 ? 'Continuar colheita' : 'Colher' }}
       </button>
       <button type="button" class="btn-icon" title="Histórico do lote" @click="emit('historico', lote)">
         <span class="material-symbols-outlined">history</span>
       </button>
-      <button type="button" class="btn-icon btn-alerta" title="Registrar perda total" @click="emit('perda', lote)">
+      <button type="button" class="btn-icon btn-alerta" title="Registrar perda" @click="emit('perda', lote)">
         <span class="material-symbols-outlined">heart_broken</span>
       </button>
-      <button v-if="podeCancelar" type="button" class="btn-icon btn-danger" title="Cancelar plantio lançado por engano"
+      <button v-if="podeCancelar && !colhido" type="button" class="btn-icon btn-danger" title="Cancelar plantio lançado por engano"
               @click="emit('cancelar', lote)">
         <span class="material-symbols-outlined">undo</span>
       </button>
@@ -56,12 +66,14 @@
 
 <script setup>
 import { computed } from 'vue'
-import { formatarData, formatarDataCurta, formatarQuantidade } from '@/services/apiHelpers'
+import { formatarData, formatarDataCurta, formatarQuantidade, parseNumero } from '@/services/apiHelpers'
 import { STATUS_LOTE, categoriaDe, rotuloUnidade } from '@/config/culturas'
 
 const props = defineProps({
   lote: { type: Object, required: true },
   podeCancelar: { type: Boolean, default: false },
+  // Soma das colheitas parciais da ordem aberta
+  colhido: { type: Number, default: 0 },
 })
 const emit = defineEmits(['colher', 'perda', 'historico', 'cancelar'])
 
@@ -69,6 +81,7 @@ const categoria = computed(() => categoriaDe(props.lote.categoria))
 const status = computed(() => STATUS_LOTE[props.lote.status] || STATUS_LOTE.AT)
 const unidade = computed(() => rotuloUnidade(props.lote.unidade_producao))
 const emCultivo = computed(() => ['AT', 'PR'].includes(props.lote.status))
+const perda = computed(() => parseNumero(props.lote.perda_acumulada))
 const diaDoCiclo = computed(() => props.lote.ciclo_dias - props.lote.dias_restantes)
 
 // O que a pessoa precisa saber primeiro: quando colher
@@ -182,6 +195,29 @@ const prazo = computed(() => {
 .dados dd {
   margin: 0.1rem 0 0;
   font-weight: 600;
+}
+
+.andamento,
+.perdas {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.andamento {
+  color: var(--primary-green);
+}
+
+.perdas {
+  color: var(--accent-terracota);
+}
+
+.andamento .material-symbols-outlined,
+.perdas .material-symbols-outlined {
+  font-size: 1.05rem;
 }
 
 .acoes {

@@ -279,3 +279,7 @@
 
 .tabela-padrao tbody tr:last-child td { border-bottom: none; }
 .tabela-padrao tbody tr:hover td { background: rgba(0, 0, 0, 0.015); }
+
+/* Rádio e checkbox na cor do tema */
+input[type="checkbox"],
+input[type="radio"] { accent-color: var(--primary-green); }

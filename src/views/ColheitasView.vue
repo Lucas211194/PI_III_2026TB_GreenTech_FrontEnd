@@ -1,14 +1,14 @@
 <template>
-  <PageLayout title="Colheitas" subtitle="O que foi colhido de cada lote e a perda calculada sobre o esperado">
+  <PageLayout title="Colheitas" subtitle="Ordens de colheita, colheitas parciais e a perda calculada sobre o esperado">
     <template #header-actions>
-      <button class="btn-primary" :disabled="!lotesParaColher.length" @click="abrirColheita()">
+      <button class="btn-primary" :disabled="!opcoesDeColheita.length" @click="abrirColheita()">
         <span class="material-symbols-outlined">add</span>
         Registrar colheita
       </button>
     </template>
 
     <div class="colheitas">
-      <section v-if="colheitas.length || lotesParaColher.length" class="kpis">
+      <section class="kpis">
         <div v-for="kpi in kpis" :key="kpi.rotulo" :class="['resumo-card', kpi.classe]">
           <div class="resumo-card-label"><span class="material-symbols-outlined">{{ kpi.icone }}</span>{{ kpi.rotulo }}</div>
           <div class="resumo-card-value">{{ kpi.valor }}</div>
@@ -16,54 +16,162 @@
         </div>
       </section>
 
+      <nav class="tabs-nav" aria-label="Situação das ordens">
+        <button v-for="aba in ABAS" :key="aba.status" type="button" :class="['tab-btn', { active: filtros.status === aba.status }]"
+                @click="filtros.status = aba.status">
+          <span class="material-symbols-outlined">{{ aba.icone }}</span>{{ aba.nome }}
+          <span v-if="aba.status === 'PENDENTE' && pendentes.length" class="contador">{{ pendentes.length }}</span>
+        </button>
+      </nav>
+
       <div class="filtros-linha">
         <select v-model="filtros.cultura" class="select-filtro" aria-label="Filtrar por cultura">
           <option value="">Todas as culturas</option>
           <option v-for="c in culturas" :key="c.id" :value="String(c.id)">{{ c.nome_cultura }}</option>
         </select>
-        <label class="campo-data">De <input v-model="filtros.inicio" type="date" aria-label="Colhidas a partir de" /></label>
-        <label class="campo-data">Até <input v-model="filtros.fim" type="date" aria-label="Colhidas até" /></label>
+        <label class="campo-data">Prevista de <input v-model="filtros.inicio" type="date" aria-label="Data prevista a partir de" /></label>
+        <label class="campo-data">até <input v-model="filtros.fim" type="date" aria-label="Data prevista até" /></label>
+        <select v-model="filtros.ordering" class="select-filtro" aria-label="Ordenar">
+          <option value="prevista">Mais antiga primeiro</option>
+          <option value="-prevista">Mais recente primeiro</option>
+        </select>
       </div>
 
-      <EstadoCarregamento v-if="carregando && !colheitas.length" mensagem="Carregando colheitas..." />
+      <EstadoCarregamento v-if="carregando && !ordens.length" mensagem="Carregando ordens de colheita..." />
       <ErroCarregamento v-else-if="erro" :mensagem="erro" @tentar-novamente="carregar" />
+      <EstadoVazio v-else-if="!ordens.length" icone="agriculture" :titulo="vazio.titulo" :texto="vazio.texto" />
 
-      <div v-else-if="colheitas.length" class="tabela-card">
+      <!-- PENDENTES -->
+      <div v-else-if="filtros.status === 'PENDENTE'" class="ordens-grid">
+        <article v-for="o in ordens" :key="o.id" class="ordem-card" :style="{ '--cor': categoriaDe(o.categoria).cor }">
+          <header>
+            <div>
+              <h4>{{ o.cultura_nome }}</h4>
+              <small>{{ o.lote_codigo }} · mesa {{ o.mesa }} · {{ o.estufa_nome }}</small>
+            </div>
+            <span :class="['badge', prazo(o).classe]">{{ prazo(o).texto }}</span>
+          </header>
+
+          <div class="progresso">
+            <div class="linha">
+              <span>Colhido {{ formatarQuantidade(o.colhido_ate_agora) }} de {{ formatarQuantidade(o.esperado_lote) }} {{ rotuloUnidade(o.unidade) }}</span>
+              <strong>{{ formatarQuantidade(percentualColhido(o)) }}%</strong>
+            </div>
+            <div class="prog-track"><div class="prog-fill" :style="{ width: `${Math.min(percentualColhido(o), 100)}%` }"></div></div>
+            <small v-if="o.colheitas.length">{{ o.colheitas.length }} {{ o.colheitas.length === 1 ? 'colheita' : 'colheitas' }} · última em {{ formatarDataCurta(o.colheitas[0].data_colheita) }}</small>
+            <small v-else>Nenhuma colheita ainda · prevista para {{ formatarData(o.data_prevista) }}</small>
+            <small v-if="parseNumero(o.perda_no_cultivo)" class="perda-cultivo">
+              Perdas no cultivo: {{ formatarQuantidade(o.perda_no_cultivo) }} {{ rotuloUnidade(o.unidade) }}
+            </small>
+          </div>
+
+          <footer>
+            <button type="button" class="btn-primary btn-pequeno" @click="abrirColheita(o.lote)">
+              <span class="material-symbols-outlined">agriculture</span>{{ o.colheitas.length ? 'Colher mais' : 'Colher' }}
+            </button>
+            <button v-if="o.colheitas.length" type="button" class="btn-outline btn-pequeno" @click="ordemEncerrar = o">
+              <span class="material-symbols-outlined">task_alt</span>Encerrar
+            </button>
+            <button v-else type="button" class="btn-icon" title="Cancelar ordem" @click="ordemCancelar = o">
+              <span class="material-symbols-outlined">block</span>
+            </button>
+          </footer>
+        </article>
+      </div>
+
+      <!-- REALIZADAS E CANCELADAS -->
+      <div v-else class="tabela-card">
         <table class="tabela-padrao">
           <thead>
             <tr>
-              <th>Data</th><th>Lote</th><th>Cultura</th><th>Mesa</th><th>Esperado</th><th>Colhido</th>
-              <th>Perda</th><th>Responsável</th>
+              <th></th><th>Lote</th><th>Cultura</th><th>Mesa</th><th>{{ filtros.status === 'REALIZADA' ? 'Encerrada' : 'Cancelada' }}</th>
+              <template v-if="filtros.status === 'REALIZADA'"><th>Esperado</th><th>Colhido</th><th>Perda</th></template>
+              <th v-else>Motivo</th>
             </tr>
           </thead>
           <tbody>
-            <tr v-for="c in colheitas" :key="c.id" :title="c.observacao || ''">
-              <td>{{ formatarData(c.data_colheita) }}</td>
-              <td class="font-mono">{{ c.lote_codigo }}</td>
-              <td class="font-destaque">{{ c.cultura_nome }}</td>
-              <td>{{ c.mesa }}</td>
-              <td>{{ formatarQuantidade(c.quantidade_esperada) }} {{ rotuloUnidade(c.unidade) }}</td>
-              <td>{{ formatarQuantidade(c.quantidade_colhida) }} {{ rotuloUnidade(c.unidade) }}</td>
-              <td>
-                <div class="perda">
-                  <span :class="['badge', classePerda(c)]">{{ formatarQuantidade(percentualPerda(c)) }}%</span>
-                  <small class="texto-suave">{{ formatarQuantidade(c.quantidade_perda) }} {{ rotuloUnidade(c.unidade) }}</small>
-                </div>
-              </td>
-              <td>{{ c.funcionario_nome || 'Sistema' }}</td>
-            </tr>
+            <template v-for="o in ordens" :key="o.id">
+              <tr :class="{ clicavel: o.colheitas.length }" @click="alternar(o)">
+                <td class="col-seta">
+                  <span v-if="o.colheitas.length" class="material-symbols-outlined">{{ aberta === o.id ? 'expand_less' : 'expand_more' }}</span>
+                </td>
+                <td class="font-mono">{{ o.lote_codigo }}</td>
+                <td class="font-destaque">{{ o.cultura_nome }}</td>
+                <td>{{ o.mesa }}</td>
+                <td>{{ formatarData(o.encerrada_em) }}</td>
+                <template v-if="filtros.status === 'REALIZADA'">
+                  <td>{{ formatarQuantidade(o.esperado) }} {{ rotuloUnidade(o.unidade) }}</td>
+                  <td>{{ formatarQuantidade(o.colhido) }} {{ rotuloUnidade(o.unidade) }}</td>
+                  <td>
+                    <div class="perda">
+                      <span :class="['badge', classePerda(o)]">{{ formatarQuantidade(o.perda_pct) }}%</span>
+                      <small class="texto-suave">{{ formatarQuantidade(o.perda) }} {{ rotuloUnidade(o.unidade) }}</small>
+                    </div>
+                  </td>
+                </template>
+                <td v-else>{{ o.observacao || '—' }}</td>
+              </tr>
+              <tr v-if="aberta === o.id" class="detalhe">
+                <td></td>
+                <td :colspan="filtros.status === 'REALIZADA' ? 7 : 5">
+                  <ul class="lista-colheitas">
+                    <li v-for="c in o.colheitas" :key="c.id">
+                      <span>{{ formatarData(c.data_colheita) }}</span>
+                      <strong>{{ formatarQuantidade(c.quantidade_colhida) }} {{ rotuloUnidade(c.unidade) }}</strong>
+                      <span v-if="c.unidade_venda_nome" class="texto-suave">{{ formatarQuantidade(c.quantidade_unidades) }} × {{ c.unidade_venda_nome }}</span>
+                      <span class="texto-suave">{{ c.funcionario_nome || 'Sistema' }}</span>
+                      <span v-if="c.observacao" class="texto-suave">· {{ c.observacao }}</span>
+                    </li>
+                  </ul>
+                </td>
+              </tr>
+            </template>
           </tbody>
         </table>
       </div>
-
-      <EstadoVazio v-else icone="agriculture" titulo="Nenhuma colheita no período"
-                   texto="Quando um lote chegar ao fim do ciclo, registre aqui o total colhido.">
-        <button v-if="lotesParaColher.length" class="btn-primary" @click="abrirColheita()">Registrar colheita</button>
-      </EstadoVazio>
     </div>
 
-    <ColheitaModal v-if="modalAberto" :lotes="lotesParaColher" :lote-inicial="loteInicial"
-                   :perda-padrao-por-cultura="perdaPadraoPorCultura" @fechar="modalAberto = false" @salvo="aoSalvar" />
+    <ColheitaModal v-if="modalColheita" :opcoes="opcoesDeColheita" :lote-inicial="modalColheita.lote"
+                   @fechar="modalColheita = null" @salvo="aoAlterar(() => (modalColheita = null))" />
+
+    <ModalFormulario v-if="ordemEncerrar" :titulo="`Encerrar colheita: ${ordemEncerrar.lote_codigo}`" estreito @fechar="ordemEncerrar = null">
+      <form @submit.prevent="confirmarEncerramento">
+        <dl class="fechamento">
+          <div><dt>Esperado pela ficha</dt><dd>{{ formatarQuantidade(ordemEncerrar.esperado_lote) }} {{ rotuloUnidade(ordemEncerrar.unidade) }}</dd></div>
+          <div><dt>Colhido ({{ ordemEncerrar.colheitas.length }}×)</dt><dd>{{ formatarQuantidade(ordemEncerrar.colhido_ate_agora) }} {{ rotuloUnidade(ordemEncerrar.unidade) }}</dd></div>
+          <div :class="{ alerta: perdaAcima(ordemEncerrar) }">
+            <dt>Perda calculada</dt>
+            <dd>{{ formatarQuantidade(perdaPrevista(ordemEncerrar).quantidade) }} {{ rotuloUnidade(ordemEncerrar.unidade) }} ({{ formatarQuantidade(perdaPrevista(ordemEncerrar).pct) }}%)</dd>
+          </div>
+        </dl>
+        <p v-if="parseNumero(ordemEncerrar.perda_no_cultivo)" class="texto-suave">
+          Inclui {{ formatarQuantidade(ordemEncerrar.perda_no_cultivo) }} {{ rotuloUnidade(ordemEncerrar.unidade) }} perdidos durante o cultivo.
+        </p>
+        <p v-if="perdaAcima(ordemEncerrar)" class="aviso">
+          Acima da perda esperada para {{ ordemEncerrar.cultura_nome }} ({{ formatarQuantidade(ordemEncerrar.fator_perda_padrao_pct) }}%).
+        </p>
+        <div class="form-group">
+          <label for="encerrar-obs">Observação</label>
+          <input id="encerrar-obs" v-model="observacaoEncerramento" type="text" placeholder="Opcional" />
+        </div>
+        <p class="texto-suave">O lote fica como colhido e a área da mesa é liberada.</p>
+        <div class="modal-actions">
+          <button type="button" class="btn-outline" :disabled="processando" @click="ordemEncerrar = null">Voltar</button>
+          <button type="submit" class="btn-primary" :disabled="processando">Encerrar colheita</button>
+        </div>
+      </form>
+    </ModalFormulario>
+
+    <ModalConfirmacao
+      :ativo="Boolean(ordemCancelar)"
+      titulo="Cancelar ordem de colheita"
+      :mensagem="ordemCancelar ? `Cancelar a ordem do lote ${ordemCancelar.lote_codigo}? O lote continua em cultivo e uma nova ordem pode ser aberta depois.` : ''"
+      texto-confirmar="Cancelar ordem"
+      texto-cancelar="Voltar"
+      :processando="processando"
+      @confirmar="confirmarCancelamento"
+      @cancelar="ordemCancelar = null"
+    />
   </PageLayout>
 </template>
 
@@ -73,78 +181,130 @@ import { useRoute } from 'vue-router'
 import ErroCarregamento from '@/components/ErroCarregamento.vue'
 import EstadoCarregamento from '@/components/EstadoCarregamento.vue'
 import EstadoVazio from '@/components/EstadoVazio.vue'
+import ModalConfirmacao from '@/components/ModalConfirmacao.vue'
+import ModalFormulario from '@/components/ModalFormulario.vue'
 import PageLayout from '@/components/PageLayout.vue'
 import ColheitaModal from '@/components/producao/ColheitaModal.vue'
 import colheitaService from '@/services/colheitaService'
 import culturaService from '@/services/culturaService'
 import loteService from '@/services/loteService'
-import { formatarData, formatarQuantidade, mensagemDeErro, parseNumero } from '@/services/apiHelpers'
-import { rotuloUnidade } from '@/config/culturas'
+import { diasAte, formatarData, formatarDataCurta, formatarQuantidade, mensagemDeErro, parseNumero } from '@/services/apiHelpers'
+import { categoriaDe, rotuloUnidade } from '@/config/culturas'
+import { alvoDeLote } from '@/config/producao'
+import { useToastStore } from '@/stores/toast'
 
 const route = useRoute()
+const toastStore = useToastStore()
 
-const filtros = reactive({ cultura: '', inicio: '', fim: '' })
-const colheitas = ref([])
+const ABAS = [
+  { status: 'PENDENTE', nome: 'Pendentes', icone: 'pending_actions' },
+  { status: 'REALIZADA', nome: 'Realizadas', icone: 'task_alt' },
+  { status: 'CANCELADA', nome: 'Canceladas', icone: 'block' },
+]
+const filtros = reactive({ status: 'PENDENTE', cultura: '', inicio: '', fim: '', ordering: 'prevista' })
+
+const ordens = ref([])
+const pendentes = ref([])
+const realizadas = ref([])
+const lotesEmCultivo = ref([])
 const culturas = ref([])
-const lotesParaColher = ref([])
 const carregando = ref(false)
 const erro = ref('')
-const modalAberto = ref(false)
-const loteInicial = ref(null)
+const processando = ref(false)
+const aberta = ref(null)
+const modalColheita = ref(null)
+const ordemEncerrar = ref(null)
+const ordemCancelar = ref(null)
+const observacaoEncerramento = ref('')
 
-const perdaPadraoPorCultura = computed(() =>
-  Object.fromEntries(culturas.value.map((c) => [c.id, parseNumero(c.fator_perda_padrao_pct)])))
+const culturaPorId = computed(() => Object.fromEntries(culturas.value.map((c) => [c.id, c])))
+const ordemPorLote = computed(() => Object.fromEntries(pendentes.value.map((o) => [o.lote, o])))
+// Qualquer lote em cultivo pode ser colhido (antes da data, a ordem é aberta na hora)
+const opcoesDeColheita = computed(() =>
+  lotesEmCultivo.value.map((l) => alvoDeLote(l, culturaPorId.value[l.cultura_id], ordemPorLote.value[l.id])))
 
-function somaPorUnidade(campo) {
+const vazio = computed(() => ({
+  PENDENTE: { titulo: 'Nenhuma colheita pendente', texto: 'Quando um lote chega à data prevista, a ordem de colheita aparece aqui.' },
+  REALIZADA: { titulo: 'Nenhuma colheita encerrada', texto: 'Encerre uma ordem para ver aqui o colhido e a perda calculada.' },
+  CANCELADA: { titulo: 'Nenhuma ordem cancelada', texto: '' },
+}[filtros.status]))
+
+function somaPorUnidade(lista, campo) {
   const total = { KG: 0, UN: 0 }
-  colheitas.value.forEach((c) => { total[c.unidade] += parseNumero(c[campo]) })
-  const partes = []
-  if (total.KG) partes.push(`${formatarQuantidade(total.KG)} kg`)
-  if (total.UN) partes.push(`${formatarQuantidade(total.UN)} un`)
-  return partes.join(' + ') || '—'
+  lista.forEach((o) => { total[o.unidade] += parseNumero(o[campo]) })
+  return [total.KG && `${formatarQuantidade(total.KG)} kg`, total.UN && `${formatarQuantidade(total.UN)} un`]
+    .filter(Boolean).join(' + ') || '—'
 }
 
-// Resumo do período filtrado; a perda média pesa cada colheita pelo esperado dela
 const kpis = computed(() => {
-  const esperado = colheitas.value.reduce((s, c) => s + parseNumero(c.quantidade_esperada), 0)
-  const perda = colheitas.value.reduce((s, c) => s + parseNumero(c.quantidade_perda), 0)
-  const prontos = lotesParaColher.value.filter((l) => l.status === 'PR').length
+  const atrasadas = pendentes.value.filter((o) => diasAte(o.data_prevista) < 0).length
+  const esperado = realizadas.value.reduce((s, o) => s + parseNumero(o.esperado), 0)
+  const perda = realizadas.value.reduce((s, o) => s + parseNumero(o.perda), 0)
   return [
-    { rotulo: 'Colheitas', icone: 'agriculture', valor: colheitas.value.length,
-      detalhe: filtros.inicio || filtros.fim || filtros.cultura ? 'no filtro aplicado' : 'registradas' },
-    { rotulo: 'Total colhido', icone: 'shopping_basket', valor: somaPorUnidade('quantidade_colhida'),
-      detalhe: `esperado: ${somaPorUnidade('quantidade_esperada')}` },
-    { rotulo: 'Perda média', icone: 'trending_down',
-      valor: esperado ? `${formatarQuantidade((perda * 100) / esperado)}%` : '—', detalhe: 'sobre o esperado pela ficha' },
-    { rotulo: 'Prontos para colher', icone: 'event_available', valor: prontos,
-      detalhe: `${lotesParaColher.value.length} lotes em cultivo`, classe: prontos ? 'kpi-alerta' : '' },
+    { rotulo: 'Colheitas pendentes', icone: 'pending_actions', valor: pendentes.value.length,
+      detalhe: atrasadas ? `${atrasadas} ${atrasadas === 1 ? 'atrasada' : 'atrasadas'}` : 'nenhuma atrasada', classe: atrasadas ? 'kpi-alerta' : '' },
+    { rotulo: 'Em andamento', icone: 'agriculture', valor: somaPorUnidade(pendentes.value, 'colhido_ate_agora'),
+      detalhe: 'já colhido nas ordens abertas' },
+    { rotulo: 'Colhido (encerradas)', icone: 'shopping_basket', valor: somaPorUnidade(realizadas.value, 'colhido'),
+      detalhe: `${realizadas.value.length} ordens encerradas` },
+    { rotulo: 'Perda média', icone: 'trending_down', valor: esperado ? `${formatarQuantidade((perda * 100) / esperado)}%` : '—',
+      detalhe: 'sobre o esperado das encerradas' },
   ]
 })
 
-const percentualPerda = (c) => {
-  const esperado = parseNumero(c.quantidade_esperada)
-  return esperado ? (parseNumero(c.quantidade_perda) * 100) / esperado : 0
+const percentualColhido = (o) => {
+  const esperado = parseNumero(o.esperado_lote)
+  return esperado ? (parseNumero(o.colhido_ate_agora) * 100) / esperado : 0
 }
 
-function classePerda(c) {
-  const cultura = culturas.value.find((x) => x.nome_cultura === c.cultura_nome)
-  const padrao = parseNumero(cultura?.fator_perda_padrao_pct, 10)
-  const pct = percentualPerda(c)
+function prazo(o) {
+  const dias = diasAte(o.data_prevista)
+  if (dias < 0) return { texto: `Atrasada ${-dias}d`, classe: 'badge-out' }
+  if (dias === 0) return { texto: 'Colher hoje', classe: 'badge-low' }
+  return { texto: `Em ${dias} ${dias === 1 ? 'dia' : 'dias'}`, classe: dias <= 7 ? 'badge-low' : 'badge-good' }
+}
+
+function perdaPrevista(o) {
+  const esperado = parseNumero(o.esperado_lote)
+  const quantidade = Math.max(esperado - parseNumero(o.colhido_ate_agora), 0)
+  return { quantidade, pct: esperado ? (quantidade * 100) / esperado : 0 }
+}
+
+const perdaAcima = (o) => perdaPrevista(o).pct > parseNumero(o.fator_perda_padrao_pct, 10)
+
+function classePerda(o) {
+  const padrao = parseNumero(o.fator_perda_padrao_pct, 10)
+  const pct = parseNumero(o.perda_pct)
   if (pct <= padrao) return 'badge-good'
   return pct <= padrao * 2 ? 'badge-low' : 'badge-out'
 }
+
+function alternar(o) {
+  if (o.colheitas.length) aberta.value = aberta.value === o.id ? null : o.id
+}
+
+// Encerradas e canceladas ordenam pela data de encerramento
+const paramsDaLista = () => Object.fromEntries(Object.entries({
+  ...filtros, ordering: filtros.status === 'PENDENTE' ? filtros.ordering : filtros.ordering.replace('prevista', 'encerrada'),
+}).filter(([, v]) => v))
 
 async function carregar() {
   carregando.value = true
   erro.value = ''
   try {
-    const params = Object.fromEntries(Object.entries(filtros).filter(([, v]) => v))
-    const [lista, cult, lotes] = await Promise.all([
-      colheitaService.listar(params), culturaService.listar(), loteService.listar({ status: 'AT,PR' }),
+    const [lista, abertas, encerradas, lotes, cult] = await Promise.all([
+      colheitaService.listarOrdens(paramsDaLista()),
+      colheitaService.listarOrdens({ status: 'PENDENTE' }),
+      colheitaService.listarOrdens({ status: 'REALIZADA', cultura: filtros.cultura || undefined,
+        inicio: filtros.inicio || undefined, fim: filtros.fim || undefined }),
+      loteService.listar({ status: 'AT,PR' }),
+      culturas.value.length ? culturas.value : culturaService.listar(),
     ])
-    colheitas.value = lista
+    ordens.value = lista
+    pendentes.value = abertas
+    realizadas.value = encerradas
+    lotesEmCultivo.value = lotes
     culturas.value = cult
-    lotesParaColher.value = lotes
   } catch (err) {
     erro.value = mensagemDeErro(err, 'Não foi possível carregar as colheitas.')
   } finally {
@@ -152,23 +312,49 @@ async function carregar() {
   }
 }
 
-watch(filtros, carregar)
+watch(filtros, () => { aberta.value = null; carregar() })
 
 function abrirColheita(loteId = null) {
-  loteInicial.value = loteId
-  modalAberto.value = true
+  modalColheita.value = { lote: loteId }
 }
 
-async function aoSalvar() {
-  modalAberto.value = false
+async function aoAlterar(fecharModal) {
+  fecharModal()
   await carregar()
+}
+
+async function confirmarEncerramento() {
+  processando.value = true
+  try {
+    const ordem = await colheitaService.encerrarOrdem(ordemEncerrar.value.id, observacaoEncerramento.value)
+    toastStore.success(`Colheita do lote ${ordem.lote_codigo} encerrada: perda de ${formatarQuantidade(ordem.perda_pct)}%.`)
+    observacaoEncerramento.value = ''
+    await aoAlterar(() => (ordemEncerrar.value = null))
+  } catch (err) {
+    toastStore.error(mensagemDeErro(err, 'Não foi possível encerrar a colheita.'))
+  } finally {
+    processando.value = false
+  }
+}
+
+async function confirmarCancelamento() {
+  processando.value = true
+  try {
+    await colheitaService.cancelarOrdem(ordemCancelar.value.id)
+    toastStore.success('Ordem de colheita cancelada.')
+    await aoAlterar(() => (ordemCancelar.value = null))
+  } catch (err) {
+    toastStore.error(mensagemDeErro(err, 'Não foi possível cancelar a ordem.'))
+  } finally {
+    processando.value = false
+  }
 }
 
 onMounted(async () => {
   await carregar()
-  // /colheitas?lote=12 abre direto a colheita daquele lote
+  // /colheitas?lote=12 abre direto a colheita daquele lote (atalho do Dashboard)
   const loteId = Number(route.query.lote)
-  if (loteId && lotesParaColher.value.some((l) => l.id === loteId)) abrirColheita(loteId)
+  if (loteId && lotesEmCultivo.value.some((l) => l.id === loteId)) abrirColheita(loteId)
 })
 </script>
 
@@ -185,14 +371,33 @@ onMounted(async () => {
   gap: 1rem;
 }
 
-.kpi-detalhe {
-  margin-top: 0.25rem;
+.kpi-detalhe,
+.texto-suave {
   font-size: 0.8rem;
   color: var(--color-text-muted);
 }
 
+.kpi-detalhe {
+  margin-top: 0.25rem;
+}
+
 .kpi-alerta .resumo-card-value {
   color: var(--accent-terracota);
+}
+
+.tabs-nav {
+  margin-bottom: 0;
+}
+
+.contador {
+  min-width: 1.3rem;
+  padding: 0 0.35rem;
+  border-radius: 999px;
+  background: var(--accent-terracota);
+  color: #fff;
+  font-size: 0.72rem;
+  line-height: 1.3rem;
+  text-align: center;
 }
 
 .filtros-linha {
@@ -219,7 +424,93 @@ onMounted(async () => {
   color: var(--color-text-muted);
 }
 
-.texto-suave {
+.ordens-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  gap: 1rem;
+}
+
+.ordem-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  padding: 1rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-left: 4px solid var(--cor);
+  border-radius: 12px;
+}
+
+.ordem-card header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.ordem-card h4 {
+  margin: 0;
+}
+
+.ordem-card header small {
+  color: var(--color-text-muted);
+  font-size: 0.8rem;
+}
+
+.badge {
+  white-space: nowrap;
+}
+
+.progresso {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.progresso .linha {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.85rem;
+}
+
+.progresso .prog-fill {
+  background: var(--cor);
+}
+
+.progresso small {
+  font-size: 0.78rem;
+  color: var(--color-text-muted);
+}
+
+.progresso .perda-cultivo {
+  color: var(--accent-terracota);
+}
+
+.ordem-card footer {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: auto;
+}
+
+.btn-pequeno {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.4rem 0.85rem;
+  font-size: 0.85rem;
+}
+
+.btn-pequeno .material-symbols-outlined {
+  font-size: 1.1rem;
+}
+
+.clicavel {
+  cursor: pointer;
+}
+
+.col-seta {
+  width: 2rem;
   color: var(--color-text-muted);
 }
 
@@ -230,10 +521,67 @@ onMounted(async () => {
   white-space: nowrap;
 }
 
+.detalhe td {
+  background: rgba(0, 0, 0, 0.02);
+}
+
+.lista-colheitas {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.lista-colheitas li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  font-size: 0.85rem;
+}
+
+.fechamento {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+  margin: 0 0 0.75rem;
+}
+
+.fechamento div {
+  padding: 0.6rem;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.03);
+}
+
+.fechamento dt {
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+}
+
+.fechamento dd {
+  margin: 0.2rem 0 0;
+  font-weight: 700;
+}
+
+.fechamento .alerta {
+  background: rgba(188, 108, 37, 0.12);
+  color: var(--accent-terracota);
+}
+
+.aviso {
+  color: var(--accent-terracota);
+  font-size: 0.85rem;
+}
+
 @media (max-width: 600px) {
   .kpis {
     grid-template-columns: repeat(2, 1fr);
     gap: 0.75rem;
+  }
+
+  .fechamento {
+    grid-template-columns: 1fr;
   }
 }
 </style>

@@ -26,9 +26,24 @@ export const loteService = {
     return res.data
   },
 
-  /** Perda total do lote */
-  async registrarPerda(id, motivo) {
-    const res = await apiClient.post(`/lotes/${id}/registrar_perda/`, { motivo })
+  /**
+   * Perda no cultivo. Parcial: { motivo, quantidade, unidade: 'KG' | 'UN' (plantas), descricao, data }.
+   * Total: { motivo, total: true, descricao }.
+   */
+  async registrarPerda(id, dados) {
+    const res = await apiClient.post(`/lotes/${id}/registrar_perda/`, dados)
+    return res.data
+  },
+
+  /** params: { lote, cultura, motivo, inicio, fim } */
+  async listarPerdas(params) {
+    const res = await apiClient.get('/perdas/', { params })
+    return extrairLista(res.data)
+  },
+
+  /** Totais por motivo e por cultura, com os mesmos filtros */
+  async resumoPerdas(params) {
+    const res = await apiClient.get('/perdas/resumo/', { params })
     return res.data
   },
 
