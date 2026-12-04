@@ -186,7 +186,7 @@ const abas = [
 
 // Estrutura de dados para a aba "Sobre", mantendo o template limpo
 const infosSistema = [
-  { label: 'Versão da Aplicação', value: '0.1.0 (Alpha)' },
+  { label: 'Versão da Aplicação', value: '1.0' },
   { label: 'Stack Frontend', value: 'Vue.js' },
   { label: 'Licença de Uso', value: 'Projeto Acadêmico (FHO)' },
   { label: 'Suporte Técnico', value: 'Acesse o GitHub' }
