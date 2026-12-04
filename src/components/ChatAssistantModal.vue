@@ -51,6 +51,9 @@
             >
               <div class="bolha-mensagem">
                 <p class="texto-mensagem">{{ msg.texto }}</p>
+                <span v-if="msg.consultas?.length" class="consultas-mensagem">
+                  Consultou: {{ msg.consultas.map(nomeDaConsulta).join(', ') }}
+                </span>
                 <span class="hora-mensagem">{{ msg.hora }}</span>
               </div>
             </div>
@@ -73,7 +76,7 @@
               ref="inputMensagemRef"
               v-model="mensagemAtual"
               type="text"
-              placeholder="Digite sua dúvida ou comando..."
+              placeholder="Pergunte sobre lotes, colheitas, estoque, sensores..."
               class="input-mensagem"
               :disabled="!FEATURES.iaChat || carregando"
               aria-label="Mensagem para o assistente"
@@ -122,6 +125,36 @@ const historico = ref([
   },
 ])
 
+const NOMES_DAS_CONSULTAS = {
+  resumo_producao: 'resumo da produção',
+  listar_lotes: 'lotes',
+  manejos_do_lote: 'manejo do lote',
+  historico_do_lote: 'histórico do lote',
+  ordens_de_colheita: 'ordens de colheita',
+  previsao_de_safra: 'previsão de safra',
+  disponibilidade_para_venda: 'disponibilidade para venda',
+  estoque_de_insumos: 'estoque de insumos',
+  previsao_fim_de_estoque: 'previsão de fim de estoque',
+  estoque_de_produto_colhido: 'produto colhido',
+  alertas: 'alertas',
+  ultimas_leituras: 'leituras dos sensores',
+  situacao_da_irrigacao: 'irrigação',
+  ocupacao_das_estufas: 'ocupação das estufas',
+  fichas_das_culturas: 'fichas das culturas',
+  historico_de_auditoria: 'auditoria',
+}
+
+function nomeDaConsulta(nome) {
+  return NOMES_DAS_CONSULTAS[nome] || nome
+}
+
+function conversaAnterior() {
+  return historico.value
+    .filter((msg) => !msg.erro)
+    .slice(-10)
+    .map((msg) => ({ papel: msg.remetente === 'usuario' ? 'usuario' : 'assistente', texto: msg.texto }))
+}
+
 function obterHoraAtual() {
   const agora = new Date()
   return agora.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
@@ -143,7 +176,7 @@ async function enviarMensagem() {
   const textoLimpo = mensagemAtual.value.trim()
   if (!textoLimpo || carregando.value || !FEATURES.iaChat) return
 
-  // Adiciona a mensagem do usuário ao histórico
+  const anterior = conversaAnterior()
   historico.value.push({
     remetente: 'usuario',
     texto: textoLimpo,
@@ -155,23 +188,24 @@ async function enviarMensagem() {
   rolarParaFinal()
 
   try {
-    const resposta = await assistenteService.perguntar(textoLimpo)
+    const resposta = await assistenteService.perguntar(textoLimpo, anterior)
     const respostaTexto = resposta?.mensagem || resposta?.texto || 'Resposta recebida do servidor.'
 
     historico.value.push({
       remetente: 'ia',
       texto: respostaTexto,
+      consultas: resposta?.consultas || [],
       hora: obterHoraAtual(),
     })
   } catch (err) {
-    // Exibe o erro real do servidor no próprio chat, sem simulação
-    const detalheErro = mensagemDeErro(
-      err,
-      'Não foi possível obter resposta do servidor de IA no momento.',
-    )
+    const detalheErro =
+      err?.code === 'ECONNABORTED'
+        ? 'O assistente demorou demais para responder. Tente de novo em instantes.'
+        : mensagemDeErro(err, 'Não foi possível obter resposta do servidor de IA no momento.')
     historico.value.push({
       remetente: 'ia',
       texto: `Erro: ${detalheErro}`,
+      erro: true,
       hora: obterHoraAtual(),
     })
   } finally {
@@ -323,6 +357,14 @@ onMounted(() => {
   font-size: 0.9rem;
   line-height: 1.45;
   white-space: pre-wrap;
+}
+
+.consultas-mensagem {
+  display: block;
+  font-size: 0.7rem;
+  margin-top: 0.4rem;
+  opacity: 0.7;
+  font-style: italic;
 }
 
 .hora-mensagem {

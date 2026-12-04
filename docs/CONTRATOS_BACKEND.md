@@ -142,6 +142,12 @@ Os simuladores do back-end (`python manage.py simular_leituras` e `simular_irrig
 | `/auditoria/csv/` | `GET` | Mesmos filtros, em CSV. | Só gestor. |
 | `/funcionarios/auditoria/` | `GET` | Formato antigo (`id_log, usuario, acao, tabela_afetada, registro_afetado, detalhes, data_hora`). | **Obsoleta**: use `/auditoria/`. Só gestor. |
 
+### 2.10 Assistente (RF12)
+
+| Rota | Métodos | Contrato | Regras |
+| :--- | :--- | :--- | :--- |
+| `/ia/chat-assistant/` | `POST` | `{ mensagem*: até 2000 caracteres, historico: [{ papel: usuario\|assistente, texto }] }` → `{ mensagem, consultas: [nomes das consultas feitas] }` | Qualquer cargo. Só consulta: o assistente lê pelas rotas `GET` desta API, com as permissões de quem pergunta (ex.: operador não vê a auditoria). O servidor usa as últimas 10 mensagens do histórico. `503` com `{ error }` quando o modelo de linguagem não está configurado ou não responde. |
+
 ---
 
 ## 3. Feature flags
@@ -152,6 +158,6 @@ Os simuladores do back-end (`python manage.py simular_leituras` e `simular_irrig
 | :--- | :--- | :--- | :--- |
 | `previsaoEstoque` | `VITE_FEATURE_PREVISAO_ESTOQUE` | `/estoque/previsao-prophet/` | Pronta. |
 | `irrigacaoIA` | `VITE_FEATURE_IRRIGACAO_IA` | `/irrigacao/status/`, `/irrigacao/modo/`, `/irrigacao/decisoes-ia/` e demais da seção 2.7 | Pronta. |
-| `iaChat` | `VITE_FEATURE_IA_CHAT` | `/ia/chat-assistant/` (`POST { mensagem }`) | Ainda não existe (RF12). |
+| `iaChat` | `VITE_FEATURE_IA_CHAT` | `/ia/chat-assistant/` | Pronta (seção 2.10). Precisa de `GEMINI_API_KEY` no back-end; sem ela a rota responde `503`. |
 | `ocrImagem` | `VITE_FEATURE_OCR_IMAGEM` | `/estoque/ocr-nota-fiscal/` com imagem | Fora do escopo: a leitura aceita só XML e PDF. Manter `false`. |
 | `dashboardResumo` | `VITE_FEATURE_DASHBOARD_RESUMO` | Nenhuma | Declarada, mas nenhuma tela usa. |
