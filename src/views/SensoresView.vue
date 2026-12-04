@@ -1,8 +1,10 @@
 <template>
   <PageLayout title="Monitoramento de Sensores" subtitle="Leituras climáticas registradas nas mesas de cultivo">
+  <template #header-actions>
+    <BotaoExportarCsv nome="sensores" :secoes="secoesDoCsv" :disabled="!leiturasFiltradas.length" />
+  </template>
   <div class="sensores-view">
     <div class="sensores-container">
-      <!-- FILTROS E AÇÕES -->
       <div class="toolbar-sensores">
         <div class="filtros-wrapper">
           <div class="filtro-item">
@@ -22,19 +24,15 @@
         </button>
       </div>
 
-      <!-- CARREGANDO -->
       <EstadoCarregamento v-if="carregando && leiturasClima.length === 0" mensagem="Carregando dados dos sensores climáticos..." />
 
-      <!-- ERRO -->
       <ErroCarregamento
         v-else-if="erroCarregamento && leiturasClima.length === 0"
         :mensagem="erroCarregamento"
         @tentar-novamente="carregarDados"
       />
 
-      <!-- CONTEÚDO PRINCIPAL -->
       <div v-else>
-        <!-- CARDS DE MÉDIAS ATUAIS (CALCULADAS DAS LEITURAS REAIS) -->
         <div class="kpis-grid">
           <div class="kpi-card">
             <div class="kpi-icon temp">
@@ -89,7 +87,6 @@
           </div>
         </div>
 
-        <!-- TABELA DE REGISTROS -->
         <div class="tabela-card">
           <div class="tabela-header">
             <h3>Leituras Recentes de Clima</h3>
@@ -152,11 +149,13 @@
 </template>
 
 <script setup>
+import BotaoExportarCsv from '@/components/BotaoExportarCsv.vue'
 import EstadoCarregamento from '@/components/EstadoCarregamento.vue'
 import { ref, computed, onMounted } from 'vue'
 import PageLayout from '@/components/PageLayout.vue'
 import ErroCarregamento from '@/components/ErroCarregamento.vue'
 import climaService from '@/services/climaService'
+import { csv } from '@/services/exportarCsv'
 import estruturaService from '@/services/estruturaService'
 import { formatarDataHora, mensagemDeErro, parseNumero, rotuloPorId } from '@/services/apiHelpers'
 import { useToastStore } from '@/stores/toast'
@@ -211,7 +210,6 @@ const leiturasFiltradas = computed(() => {
   })
 })
 
-// Retrato atual: a leitura mais recente de cada mesa (a lista já vem da mais nova para a mais antiga)
 const ultimasPorMesa = computed(() => {
   const vistas = new Set()
   return leiturasFiltradas.value.filter((leitura) => {
@@ -247,7 +245,76 @@ const mediasCalculadas = computed(() => {
   }
 })
 
-// Avaliação feita pelo back-end com as mesmas regras que geram os alertas
+function media(valores) {
+  const validos = valores.filter((v) => v !== null && v !== undefined && v !== '').map(parseNumero)
+  return validos.length ? csv.numero(validos.reduce((a, b) => a + b, 0) / validos.length, 1) : ''
+}
+
+function resumoPorDia() {
+  const grupos = new Map()
+  leiturasFiltradas.value.forEach((l) => {
+    const chave = `${csv.data(l.data_registro)}|${l.mesa_id}`
+    if (!grupos.has(chave)) grupos.set(chave, { dia: csv.data(l.data_registro), mesaId: l.mesa_id, leituras: [] })
+    grupos.get(chave).leituras.push(l)
+  })
+  return [...grupos.values()].map((g) => {
+    const temperaturas = g.leituras.map((l) => parseNumero(l.temperatura))
+    return {
+      dia: g.dia,
+      mesa: obterIdentificacaoMesa(g.mesaId),
+      estufa: obterNomeEstufaPorMesa(g.mesaId),
+      leituras: g.leituras.length,
+      temperatura: media(g.leituras.map((l) => l.temperatura)),
+      minima: csv.numero(Math.min(...temperaturas), 1),
+      maxima: csv.numero(Math.max(...temperaturas), 1),
+      umidade: media(g.leituras.map((l) => l.umidade)),
+      umidadeSolo: media(g.leituras.map((l) => l.umidade_solo)),
+      luminosidade: media(g.leituras.map((l) => l.luminosidade)),
+      foraDaFaixa: g.leituras.filter((l) => l.avaliacao?.status && l.avaliacao.status !== 'normal').length,
+    }
+  })
+}
+
+function secoesDoCsv() {
+  return [
+    {
+      titulo: 'Leitura mais recente de cada mesa',
+      colunas: [
+        { titulo: 'Mesa', valor: (l) => obterIdentificacaoMesa(l.mesa_id) },
+        { titulo: 'Estufa', valor: (l) => obterNomeEstufaPorMesa(l.mesa_id) },
+        { titulo: 'Data e hora', valor: (l) => csv.dataHora(l.data_registro) },
+        { titulo: 'Temperatura (°C)', valor: (l) => csv.numero(l.temperatura, 1) },
+        { titulo: 'Umidade do ar (%)', valor: (l) => csv.numero(l.umidade, 1) },
+        { titulo: 'Umidade do solo (%)', valor: (l) => csv.numero(l.umidade_solo, 1) },
+        { titulo: 'Luminosidade (lux)', valor: (l) => csv.numero(l.luminosidade, 0) },
+        { titulo: 'Ventilação', valor: (l) => csv.numero(l.ventilacao, 1) },
+        { titulo: 'CO2 (ppm)', valor: (l) => csv.numero(l.co2, 0) },
+        { titulo: 'pH', valor: (l) => csv.numero(l.ph, 2) },
+        { titulo: 'Situação', valor: (l) => rotuloStatus(l) },
+        { titulo: 'Simulado', valor: (l) => csv.simNao(l.simulado) },
+      ],
+      itens: ultimasPorMesa.value,
+    },
+    {
+      titulo: 'Resumo por dia e mesa',
+      colunas: [
+        { titulo: 'Dia', valor: (r) => r.dia },
+        { titulo: 'Mesa', valor: (r) => r.mesa },
+        { titulo: 'Estufa', valor: (r) => r.estufa },
+        { titulo: 'Leituras', valor: (r) => r.leituras },
+        { titulo: 'Temperatura média (°C)', valor: (r) => r.temperatura },
+        { titulo: 'Temperatura mínima (°C)', valor: (r) => r.minima },
+        { titulo: 'Temperatura máxima (°C)', valor: (r) => r.maxima },
+        { titulo: 'Umidade do ar média (%)', valor: (r) => r.umidade },
+        { titulo: 'Umidade do solo média (%)', valor: (r) => r.umidadeSolo },
+        { titulo: 'Luminosidade média (lux)', valor: (r) => r.luminosidade },
+        { titulo: 'Leituras fora da faixa', valor: (r) => r.foraDaFaixa },
+      ],
+      itens: resumoPorDia(),
+    },
+  ]
+}
+
 const ROTULOS_STATUS = { normal: 'Normal', atencao: 'Atenção', critico: 'Crítico' }
 const NOMES_PARAMETRO = { temperatura: 'temperatura', umidade: 'umidade do ar', umidade_solo: 'umidade do solo' }
 
@@ -264,7 +331,6 @@ function parametrosForaDaFaixa(leitura) {
   const parametros = leitura.avaliacao?.parametros || []
   return parametros.length ? `Fora da faixa: ${parametros.map((p) => NOMES_PARAMETRO[p] || p).join(', ')}` : ''
 }
-
 
 onMounted(() => {
   carregarDados()

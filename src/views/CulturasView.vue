@@ -2,11 +2,7 @@
   <PageLayout title="Culturas" subtitle="Catálogo técnico: o que cada espécie precisa, quanto rende e o que consome por m²">
     <template #header-actions>
       <div class="acoes-cabecalho">
-        <!-- Exportação em CSV: cada página terá a sua, implementada depois -->
-        <button class="btn-outline btn-exportar" disabled title="Exportação em CSV em breve">
-          <span class="material-symbols-outlined">download</span>
-          Exportar CSV
-        </button>
+        <BotaoExportarCsv nome="culturas" :secoes="secoesDoCsv" :disabled="!culturasVisiveis.length" />
         <button class="btn-primary" @click="abrirFicha()">
           <span class="material-symbols-outlined">add</span>
           Nova Cultura
@@ -155,6 +151,7 @@
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import BotaoExportarCsv from '@/components/BotaoExportarCsv.vue'
 import EstadoCarregamento from '@/components/EstadoCarregamento.vue'
 import EstadoVazio from '@/components/EstadoVazio.vue'
 import ErroCarregamento from '@/components/ErroCarregamento.vue'
@@ -162,6 +159,7 @@ import FichaCulturaModal from '@/components/FichaCulturaModal.vue'
 import ModalConfirmacao from '@/components/ModalConfirmacao.vue'
 import PageLayout from '@/components/PageLayout.vue'
 import culturaService from '@/services/culturaService'
+import { csv } from '@/services/exportarCsv'
 import { formatarQuantidade, mensagemDeErro } from '@/services/apiHelpers'
 import { CATEGORIAS, categoriaDe } from '@/config/culturas'
 import { useAuthStore } from '@/stores/auth'
@@ -180,7 +178,6 @@ const ORDENACOES = [
 const CAMPOS_FILTRO = ['busca', 'categoria', 'tolera_temp_acima_de', 'tolera_umidade_acima_de', 'ordering']
 const ORDEM_PADRAO = 'nome'
 
-// Filtros vivem na URL: dá para compartilhar o link já filtrado e o voltar do navegador funciona
 const filtros = reactive(Object.fromEntries(
   CAMPOS_FILTRO.map((c) => [c, route.query[c] || (c === 'ordering' ? ORDEM_PADRAO : '')]),
 ))
@@ -197,7 +194,6 @@ const podeExcluir = computed(() => Boolean(authStore.isGerente || authStore.isAd
 const temFiltroClima = computed(() => filtros.tolera_temp_acima_de !== '' || filtros.tolera_umidade_acima_de !== '')
 const temFiltro = computed(() => temFiltroClima.value || Boolean(filtros.busca))
 
-// A categoria filtra na tela, para os chips mostrarem a contagem de cada uma
 const culturasVisiveis = computed(() =>
   culturas.value.filter((c) => !filtros.categoria || c.categoria === filtros.categoria),
 )
@@ -217,7 +213,6 @@ const kpis = computed(() => {
   const lista = culturasVisiveis.value
   const ciclos = lista.map((c) => c.tempo_medio_colheita)
   const semInsumos = lista.filter((c) => !c.insumos_padrao.length).length
-  // Comparação justa entre culturas de peso e unidade diferentes: % do esperado pela ficha que foi colhido
   const comHistorico = lista.filter(realDe).sort((a, b) => realDe(b).aproveitamento - realDe(a).aproveitamento)
   const melhor = comHistorico[0]
   const pior = comHistorico.length > 1 ? comHistorico[comHistorico.length - 1] : null
@@ -264,11 +259,9 @@ function resumoInsumos(c) {
     .join('\n')
 }
 
-// Categoria fica de fora da consulta: é filtrada na tela
 const paramsDaConsulta = () =>
   Object.fromEntries(Object.entries(filtros).filter(([campo, valor]) => campo !== 'categoria' && valor !== ''))
 
-// Aproveitamento real (colhido ÷ esperado pela ficha) de cada cultura com colheitas encerradas
 const aproveitamento = ref({})
 const pct = (fracao) => formatarQuantidade(Math.round(fracao * 1000) / 10)
 function realDe(cultura) {
@@ -276,12 +269,31 @@ function realDe(cultura) {
   return real ? { ...real, abaixo: real.aproveitamento < real.esperado_pela_ficha - 0.02 } : null
 }
 
+function secoesDoCsv() {
+  return [{
+    colunas: [
+      { titulo: 'Cultura', valor: (c) => c.nome_cultura },
+      { titulo: 'Categoria', valor: (c) => c.categoria_nome },
+      { titulo: 'Ciclo (dias)', valor: (c) => c.tempo_medio_colheita },
+      { titulo: 'Temperatura (°C)', valor: (c) => csv.faixa(c.temperatura_minima, c.temperatura_maxima) },
+      { titulo: 'Umidade do ar (%)', valor: (c) => csv.faixa(c.umidade_minima, c.umidade_maxima) },
+      { titulo: 'Umidade do solo (%)', valor: (c) => csv.faixa(c.umidade_solo_minima, c.umidade_solo_maxima) },
+      { titulo: 'Plantas por m²', valor: (c) => csv.numero(c.plantas_por_m2) },
+      { titulo: 'Produtividade (kg/m²)', valor: (c) => csv.numero(c.produtividade_media_kg_m2) },
+      { titulo: 'Perda padrão (%)', valor: (c) => csv.numero(c.fator_perda_padrao_pct) },
+      { titulo: 'Aproveitamento real (%)', valor: (c) => csv.percentual(aproveitamento.value[c.id]?.aproveitamento) },
+      { titulo: 'Unidade', valor: (c) => c.unidade_base_nome },
+    ],
+    itens: culturasVisiveis.value,
+  }]
+}
+
 async function carregarAproveitamento() {
   try {
     const linhas = await culturaService.aproveitamento()
     aproveitamento.value = Object.fromEntries(linhas.map((l) => [l.cultura_id, l]))
   } catch {
-    aproveitamento.value = {} // o catálogo funciona sem o histórico
+    aproveitamento.value = {}
   }
 }
 
@@ -304,7 +316,7 @@ watch(filtros, () => {
   )
   router.replace({ query })
   clearTimeout(espera)
-  espera = setTimeout(carregarCulturas, 300) // não consulta a cada tecla
+  espera = setTimeout(carregarCulturas, 300)
 })
 
 function limparFiltrosClima() {
@@ -394,21 +406,6 @@ onMounted(() => Promise.all([carregarCulturas(), carregarAproveitamento()]))
   border: 1px solid var(--color-border);
   border-radius: 8px;
   font-size: 0.9rem;
-}
-
-.btn-exportar {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.4rem;
-  padding: 0.6rem 1rem;
-}
-
-.btn-exportar:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-  background: transparent;
-  color: var(--primary-green);
 }
 
 .select-ordenar {

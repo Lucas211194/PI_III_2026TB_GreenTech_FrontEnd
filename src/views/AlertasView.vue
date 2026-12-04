@@ -1,8 +1,10 @@
 <template>
   <PageLayout title="Alertas e Notificações" subtitle="Monitoramento de anomalias climáticas e limites operacionais da estufa">
+  <template #header-actions>
+    <BotaoExportarCsv nome="alertas-ativos" :secoes="secoesDoCsv" :disabled="!alertasFiltrados.length" />
+  </template>
   <div class="alertas-view">
     <div class="alertas-container">
-      <!-- BARRA SUPERIOR: FILTROS E ATUALIZAÇÃO -->
       <div class="toolbar-alertas">
         <div class="filtros-wrapper">
           <select v-model="filtroGravidade" class="select-filtro">
@@ -28,7 +30,6 @@
         </div>
       </div>
 
-      <!-- Os que voltaram à faixa continuam abertos até alguém confirmar -->
       <div v-if="normalizados.length" class="aviso-normalizados">
         <span class="material-symbols-outlined">task_alt</span>
         <span>
@@ -40,17 +41,14 @@
         </button>
       </div>
 
-      <!-- CARREGANDO -->
       <EstadoCarregamento v-if="carregando && alertas.length === 0" mensagem="Carregando alertas..." />
 
-      <!-- ERRO -->
       <ErroCarregamento
         v-else-if="erroCarregamento && alertas.length === 0"
         :mensagem="erroCarregamento"
         @tentar-novamente="carregarDados"
       />
 
-      <!-- LISTA DE ALERTAS -->
       <div v-else-if="alertasFiltrados.length > 0" class="lista-alertas">
         <div
           v-for="alerta in alertasFiltrados"
@@ -65,7 +63,6 @@
 
           <div class="alerta-conteudo">
             <div class="alerta-cabecalho">
-              <!-- B10: Título corrigido com espaçamento estruturado -->
               <h4 class="alerta-titulo">
                 {{ alerta.mesaIdentificacao }} &middot; {{ alerta.parametroNome }}
               </h4>
@@ -110,7 +107,6 @@
         </div>
       </div>
 
-      <!-- VAZIO: NENHUM ALERTA -->
       <EstadoVazio v-else icone="check_circle" titulo="Tudo sob controle!" texto="Nenhuma anomalia climática detectada nas mesas monitoradas no momento." />
     </div>
   </div>
@@ -119,12 +115,14 @@
 
 <script setup>
 import { usePendencias } from '@/composables/usePendencias'
+import BotaoExportarCsv from '@/components/BotaoExportarCsv.vue'
 import EstadoVazio from '@/components/EstadoVazio.vue'
 import EstadoCarregamento from '@/components/EstadoCarregamento.vue'
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import PageLayout from '@/components/PageLayout.vue'
 import ErroCarregamento from '@/components/ErroCarregamento.vue'
 import alertaService from '@/services/alertaService'
+import { csv } from '@/services/exportarCsv'
 import { formatarDataHora, mensagemDeErro } from '@/services/apiHelpers'
 import { useToastStore } from '@/stores/toast'
 
@@ -135,7 +133,6 @@ const carregando = ref(false)
 const erroCarregamento = ref('')
 const intervaloTimer = ref(null)
 
-// Alertas gerados e salvos pelo back-end a partir das leituras dos sensores
 const alertas = ref([])
 const resolvendoId = ref(null)
 const resolvendoTodos = ref(false)
@@ -161,7 +158,6 @@ async function carregarDados() {
   erroCarregamento.value = ''
 
   try {
-    // Só os alertas que ainda não foram resolvidos, do mais recente para o mais antigo
     alertas.value = await alertaService.listarAtivos()
     atualizarPendencias()
   } catch (err) {
@@ -176,7 +172,6 @@ async function resolverAlerta(alerta) {
   resolvendoId.value = alerta.id
   try {
     await alertaService.resolver(alerta.id)
-    // Remove da lista somente após confirmação 2xx do servidor
     alertas.value = alertas.value.filter((a) => a.id !== alerta.id)
     atualizarPendencias()
     toastStore.success('Alerta marcado como resolvido.')
@@ -195,17 +190,34 @@ const alertasFiltrados = computed(() => {
   })
 })
 
+const GRAVIDADES = { critico: 'Crítico', atencao: 'Atenção', info: 'Informativo' }
+
+function secoesDoCsv() {
+  return [{
+    colunas: [
+      { titulo: 'Data e hora', valor: (a) => csv.dataHora(a.dataHora) },
+      { titulo: 'Mesa', valor: (a) => a.mesaIdentificacao },
+      { titulo: 'Parâmetro', valor: (a) => a.parametroNome },
+      { titulo: 'Gravidade', valor: (a) => GRAVIDADES[a.gravidade] || a.gravidade },
+      { titulo: 'Valor lido', valor: (a) => a.valorLido },
+      { titulo: 'Faixa esperada', valor: (a) => a.faixaEsperada },
+      { titulo: 'Mensagem', valor: (a) => a.mensagem },
+      { titulo: 'Ação sugerida', valor: (a) => a.acaoSugerida },
+      { titulo: 'Voltou ao normal em', valor: (a) => csv.dataHora(a.normalizadoEm) },
+      { titulo: 'Simulado', valor: (a) => csv.simNao(a.simulado) },
+    ],
+    itens: alertasFiltrados.value,
+  }]
+}
 
 onMounted(() => {
   carregarDados()
-  // B11: Atualização automática a cada 60s
   intervaloTimer.value = setInterval(() => {
     carregarDados()
   }, 60000)
 })
 
 onUnmounted(() => {
-  // Limpeza de intervalo para evitar vazamento de memória
   if (intervaloTimer.value) {
     clearInterval(intervaloTimer.value)
     intervaloTimer.value = null

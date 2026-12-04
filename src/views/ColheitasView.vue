@@ -1,6 +1,8 @@
 <template>
   <PageLayout title="Colheitas" subtitle="Ordens de colheita, colheitas parciais e a perda calculada sobre o esperado">
     <template #header-actions>
+      <BotaoExportarCsv :nome="`colheitas-${filtros.status.toLowerCase()}`" :secoes="secoesDoCsv"
+                        :disabled="!ordens.length && !prontosSemOrdem.length" />
       <button class="btn-primary" :disabled="!opcoesDeColheita.length" @click="abrirColheita()">
         <span class="material-symbols-outlined">add</span>
         Registrar colheita
@@ -44,9 +46,7 @@
         <RouterLink v-if="filtros.status === 'PENDENTE'" to="/producao" class="btn-outline">Ver a produção</RouterLink>
       </EstadoVazio>
 
-      <!-- PENDENTES -->
       <div v-else-if="filtros.status === 'PENDENTE'" class="ordens-grid">
-        <!-- Lotes que chegaram à data prevista e ninguém começou a colher (a ordem abre na primeira colheita) -->
         <article v-for="l in prontosSemOrdem" :key="`lote-${l.id}`" class="ordem-card" :style="{ '--cor': categoriaDe(l.categoria).cor }">
           <header>
             <div>
@@ -106,7 +106,6 @@
         </article>
       </div>
 
-      <!-- REALIZADAS E CANCELADAS -->
       <div v-else class="tabela-card">
         <table class="tabela-padrao">
           <thead>
@@ -207,6 +206,7 @@ import { usePendencias } from '@/composables/usePendencias'
 import { RouterLink } from 'vue-router'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import BotaoExportarCsv from '@/components/BotaoExportarCsv.vue'
 import ErroCarregamento from '@/components/ErroCarregamento.vue'
 import EstadoCarregamento from '@/components/EstadoCarregamento.vue'
 import EstadoVazio from '@/components/EstadoVazio.vue'
@@ -217,6 +217,7 @@ import ColheitaModal from '@/components/producao/ColheitaModal.vue'
 import colheitaService from '@/services/colheitaService'
 import culturaService from '@/services/culturaService'
 import loteService from '@/services/loteService'
+import { csv } from '@/services/exportarCsv'
 import { diasAte, formatarData, formatarDataCurta, formatarQuantidade, mensagemDeErro, parseNumero } from '@/services/apiHelpers'
 import { categoriaDe, rotuloUnidade } from '@/config/culturas'
 import { alvoDeLote } from '@/config/producao'
@@ -249,11 +250,9 @@ const observacaoEncerramento = ref('')
 
 const culturaPorId = computed(() => Object.fromEntries(culturas.value.map((c) => [c.id, c])))
 const ordemPorLote = computed(() => Object.fromEntries(pendentes.value.map((o) => [o.lote, o])))
-// Qualquer lote em cultivo pode ser colhido (antes da data, a ordem é aberta na hora)
 const opcoesDeColheita = computed(() =>
   lotesEmCultivo.value.map((l) => alvoDeLote(l, culturaPorId.value[l.cultura_id], ordemPorLote.value[l.id])))
 
-// Lote na data (status calculado "PR") sem ordem: aparece para colher; a ordem só abre quando alguém colhe
 const prontosSemOrdem = computed(() => lotesEmCultivo.value.filter((l) => l.status === 'PR' && !ordemPorLote.value[l.id]
   && (!filtros.cultura || String(l.cultura_id) === filtros.cultura)
   && (!filtros.inicio || l.data_prevista_colheita >= filtros.inicio)
@@ -319,11 +318,60 @@ function classePerda(o) {
   return pct <= padrao * 2 ? 'badge-low' : 'badge-out'
 }
 
+function secoesDoCsv() {
+  const aba = ABAS.find((a) => a.status === filtros.status).nome
+  const semOrdem = filtros.status === 'PENDENTE'
+    ? prontosSemOrdem.value.map((l) => ({
+      lote_codigo: l.codigo, cultura_nome: l.cultura_nome, mesa: l.mesa, estufa_nome: l.estufa_nome,
+      status_nome: 'Pronto, sem colheita iniciada', data_prevista: l.data_prevista_colheita,
+      esperado: l.expectativa_ajustada ?? l.expectativa_producao, colhido_ate_agora: 0, unidade: l.unidade_producao,
+      colheitas: [],
+    }))
+    : []
+  const linhas = [...semOrdem, ...ordens.value]
+  return [
+    {
+      titulo: `Ordens de colheita: ${aba}`,
+      colunas: [
+        { titulo: 'Lote', valor: (o) => o.lote_codigo },
+        { titulo: 'Cultura', valor: (o) => o.cultura_nome },
+        { titulo: 'Mesa', valor: (o) => o.mesa },
+        { titulo: 'Estufa', valor: (o) => o.estufa_nome },
+        { titulo: 'Status', valor: (o) => o.status_nome },
+        { titulo: 'Data prevista', valor: (o) => csv.data(o.data_prevista) },
+        { titulo: 'Encerrada em', valor: (o) => csv.data(o.encerrada_em) },
+        { titulo: 'Esperado', valor: (o) => csv.numero(o.esperado) },
+        { titulo: 'Colhido', valor: (o) => csv.numero(o.colhido_ate_agora) },
+        { titulo: 'Perda', valor: (o) => csv.numero(o.perda) },
+        { titulo: 'Perda (%)', valor: (o) => csv.numero(o.perda_pct, 1) },
+        { titulo: 'Unidade', valor: (o) => csv.unidade(o.unidade) },
+        { titulo: 'Colheitas', valor: (o) => o.colheitas.length },
+      ],
+      itens: linhas,
+    },
+    {
+      titulo: 'Colheitas registradas nessas ordens',
+      colunas: [
+        { titulo: 'Data', valor: (c) => csv.data(c.data_colheita) },
+        { titulo: 'Lote', valor: (c) => c.lote_codigo },
+        { titulo: 'Cultura', valor: (c) => c.cultura_nome },
+        { titulo: 'Mesa', valor: (c) => c.mesa },
+        { titulo: 'Quantidade', valor: (c) => csv.numero(c.quantidade_colhida) },
+        { titulo: 'Unidade', valor: (c) => csv.unidade(c.unidade) },
+        { titulo: 'Embalagens', valor: (c) => (c.unidade_venda ? csv.numero(c.quantidade_unidades) : '') },
+        { titulo: 'Embalagem', valor: (c) => c.unidade_venda_nome },
+        { titulo: 'Responsável', valor: (c) => c.funcionario_nome },
+        { titulo: 'Observação', valor: (c) => c.observacao },
+      ],
+      itens: ordens.value.flatMap((o) => o.colheitas),
+    },
+  ]
+}
+
 function alternar(o) {
   if (o.colheitas.length) aberta.value = aberta.value === o.id ? null : o.id
 }
 
-// Encerradas e canceladas ordenam pela data de encerramento
 const paramsDaLista = () => Object.fromEntries(Object.entries({
   ...filtros, ordering: filtros.status === 'PENDENTE' ? filtros.ordering : filtros.ordering.replace('prevista', 'encerrada'),
 }).filter(([, v]) => v))
@@ -393,7 +441,6 @@ async function confirmarCancelamento() {
 
 onMounted(async () => {
   await carregar()
-  // /colheitas?lote=12 abre direto a colheita daquele lote (atalho do Dashboard)
   const loteId = Number(route.query.lote)
   if (loteId && lotesEmCultivo.value.some((l) => l.id === loteId)) abrirColheita(loteId)
 })

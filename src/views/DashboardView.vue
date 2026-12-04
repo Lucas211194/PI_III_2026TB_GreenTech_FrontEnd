@@ -1,6 +1,8 @@
 <template>
   <PageLayout title="Hoje" :subtitle="subtituloHoje">
     <template #header-actions>
+      <BotaoExportarCsv nome="resumo-do-dia" :secoes="secoesDoCsv" :disabled="!resumo"
+                        titulo="Baixar o resumo do dia (indicadores, tarefas, ocupação e alertas) em CSV" />
       <WeatherWidget />
     </template>
 
@@ -135,6 +137,7 @@
 </template>
 
 <script setup>
+import BotaoExportarCsv from '@/components/BotaoExportarCsv.vue'
 import EstadoVazio from '@/components/EstadoVazio.vue'
 import PrimeirosPassos from '@/components/PrimeirosPassos.vue'
 import culturaService from '@/services/culturaService'
@@ -143,6 +146,7 @@ import loteService from '@/services/loteService';
 import estoqueService from '@/services/estoqueService';
 import alertaService from '@/services/alertaService';
 import { formatarQuantidade, parseNumero } from '@/services/apiHelpers';
+import { csv } from '@/services/exportarCsv';
 import PageLayout from '@/components/PageLayout.vue';
 import WeatherWidget from '@/components/WeatherWidget.vue';
 import PrevisaoEstoqueWidget from '@/components/PrevisaoEstoqueWidget.vue';
@@ -160,7 +164,6 @@ const alertasCriticos = computed(() => alertasAtivos.value.filter(a => a.gravida
 const entrou = (movimento) => parseFloat(movimento.quantidade) > 0;
 const movimentacoesRecentes = computed(() => estoque.value.slice(0, 4));
 
-// "12 kg + 340 un": kg e unidade não se somam
 function textoColheita(janela) {
   if (!janela) return '—';
   const partes = [];
@@ -194,20 +197,17 @@ const kpis = computed(() => {
   ];
 });
 
-// Mesma cor para a mesma cultura em todas as estufas
 const corDaCultura = computed(() => {
   const nomes = [...new Set(capacidade.value.flatMap(e => e.mesas.flatMap(m => m.lotes.map(l => l.cultura))))].sort();
   return Object.fromEntries(nomes.map((nome, i) => [nome, coresCulturas[i % coresCulturas.length]]));
 });
 
-// Ocupação em m² de cada estufa (rota de capacidade: mesas, área livre e lotes em cultivo de cada uma)
 const ocupacaoPorEstufa = computed(() => capacidade.value.map(estufa => {
   const porCultura = {};
   estufa.mesas.forEach(mesa => mesa.lotes.forEach(lote => {
     porCultura[lote.cultura] = (porCultura[lote.cultura] || 0) + parseNumero(lote.area_m2);
   }));
   const total = Object.values(porCultura).reduce((soma, area) => soma + area, 0);
-  // Mesa em manutenção não conta como área disponível para plantar
   const disponivel = estufa.mesas
     .filter(m => m.status_mesa !== 'manutencao')
     .reduce((soma, m) => soma + parseNumero(m.area_livre), 0);
@@ -220,7 +220,6 @@ const ocupacaoPorEstufa = computed(() => capacidade.value.map(estufa => {
     porcentagemDisponivel: porcentagem(disponivel), divisoes };
 }));
 
-// O que espera alguém hoje: cada tarefa leva à página do lote (ou à tela) onde ela é resolvida
 const tarefas = computed(() => {
   const lista = []
   for (const l of lotes.value.filter((x) => x.manejos_pendentes)) {
@@ -242,14 +241,52 @@ const tarefas = computed(() => {
       detalhe: alertasCriticos.value ? `${alertasCriticos.value} crítico(s): clima fora da faixa` : 'clima fora da faixa das culturas',
       rota: '/alertas', acao: 'Ver alertas' })
   }
-  // Urgentes primeiro
   return lista.sort((a, b) => Number(b.urgente) - Number(a.urgente))
 })
+
+function secoesDoCsv() {
+  return [
+    {
+      titulo: `Resumo do dia ${csv.data(new Date())}`,
+      colunas: [{ titulo: 'Indicador', valor: (k) => k.rotulo }, { titulo: 'Valor', valor: (k) => k.valor },
+        { titulo: 'Detalhe', valor: (k) => [k.destaque, k.detalhe].filter(Boolean).join(' · ') }],
+      itens: kpis.value,
+    },
+    {
+      titulo: 'Tarefas',
+      colunas: [{ titulo: 'Tarefa', valor: (t) => t.titulo }, { titulo: 'Detalhe', valor: (t) => t.detalhe },
+        { titulo: 'Urgente', valor: (t) => csv.simNao(t.urgente) }],
+      itens: tarefas.value,
+    },
+    {
+      titulo: 'Ocupação das estufas',
+      colunas: [
+        { titulo: 'Estufa', valor: (e) => e.nome_setor },
+        { titulo: 'Em cultivo (m²)', valor: (e) => csv.numero(e.total) },
+        { titulo: 'Livre para plantar (m²)', valor: (e) => csv.numero(e.disponivel) },
+        { titulo: 'Livre (%)', valor: (e) => csv.numero(e.porcentagemDisponivel, 1) },
+        { titulo: 'Culturas', valor: (e) => e.divisoes.map((d) => `${d.nome} ${csv.numero(d.quantidade)} m²`).join(', ') },
+      ],
+      itens: ocupacaoPorEstufa.value,
+    },
+    {
+      titulo: 'Alertas ativos',
+      colunas: [
+        { titulo: 'Data e hora', valor: (a) => csv.dataHora(a.dataHora) },
+        { titulo: 'Mesa', valor: (a) => a.mesaIdentificacao },
+        { titulo: 'Parâmetro', valor: (a) => a.parametroNome },
+        { titulo: 'Valor lido', valor: (a) => a.valorLido },
+        { titulo: 'Faixa esperada', valor: (a) => a.faixaEsperada },
+        { titulo: 'Ação sugerida', valor: (a) => a.acaoSugerida },
+      ],
+      itens: alertasAtivos.value,
+    },
+  ]
+}
 
 const hojeTexto = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })
 const subtituloHoje = computed(() => `${hojeTexto.charAt(0).toUpperCase()}${hojeTexto.slice(1)} · o que precisa de atenção`)
 
-// Primeiros passos: o que já existe no sistema
 const passos = ref({})
 const passosCarregados = ref(false)
 async function carregarPassos() {
@@ -268,7 +305,6 @@ async function carregarPassos() {
 }
 
 onMounted(async () => {
-  // Cada bloco do painel aparece mesmo se outra rota falhar
   const ouVazio = (promessa) => promessa.catch(() => []);
   try {
     [lotes.value, resumo.value, capacidade.value, estoque.value, alertasAtivos.value] = await Promise.all([
@@ -286,10 +322,6 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-/* =========================================
-   ESTRUTURA BASE DO DASHBOARD
-   ========================================= */
-
 
 .dashboard-content {
   display: flex;
@@ -326,10 +358,6 @@ onMounted(async () => {
   gap: 25px;
   width: 100%;
 }
-
-/* =========================================
-   COMPONENTES E CARTÕES
-   ========================================= */
 
 .sensor-card {
   background: var(--glass-bg);
@@ -402,10 +430,6 @@ onMounted(async () => {
   font-size: 1.1rem;
 }
 
-/* =========================================
-   GRÁFICO STACKED BAR (Divisão)
-   ========================================= */
-
 .estufa-distribution-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
@@ -436,7 +460,6 @@ onMounted(async () => {
   font-size: 0.85rem;
 }
 
-/* A Barra Principal */
 .stacked-bar-container {
   display: flex;
   width: 100%;
@@ -447,7 +470,6 @@ onMounted(async () => {
   margin-bottom: 12px;
 }
 
-/* Os Segmentos Coloridos */
 .stacked-bar-segment {
   height: 100%;
   display: flex;
@@ -480,7 +502,6 @@ onMounted(async () => {
   font-style: italic;
 }
 
-/* Legenda do Gráfico */
 .distribution-legend {
   display: flex;
   flex-wrap: wrap;
@@ -502,7 +523,6 @@ onMounted(async () => {
   display: inline-block;
 }
 
-/* Espaço livre da estufa: em branco, com borda tracejada */
 .segmento-disponivel {
   background: #ffffff;
   border: 1px dashed #bdbdbd;
@@ -526,9 +546,6 @@ onMounted(async () => {
   font-weight: 600;
 }
 
-/* =========================================
-   LISTAS (Telemetria)
-   ========================================= */
 .list-container {
   display: flex;
   flex-direction: column;
@@ -623,11 +640,7 @@ onMounted(async () => {
   text-decoration: none;
 }
 
-/* =========================================
-   RESPONSIVIDADE (Mobile)
-   ========================================= */
 @media (max-width: 768px) {
-
 
   .estufa-distribution-grid {
     grid-template-columns: 1fr;

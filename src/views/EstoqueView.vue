@@ -1,11 +1,12 @@
 <template>
   <PageLayout title="Insumos" subtitle="Estoque de insumos e misturas, entradas por nota fiscal e o histórico de cada movimentação">
   <template #header-actions>
+    <BotaoExportarCsv :nome="abaAtiva === 'insumos' ? 'insumos' : 'movimentacoes-insumo'" :secoes="secoesDoCsv"
+                      :disabled="!dadosCarregados" />
     <BotaoImportarNota :abrir="route.query.importar === '1'" @importado="aoImportarNota" />
   </template>
   <div class="estoque-view">
     <div class="estoque-container">
-      <!-- NAVEGAÇÃO ENTRE ABAS -->
       <div class="tabs-nav">
         <button
           type="button"
@@ -25,22 +26,16 @@
         </button>
       </div>
 
-      <!-- CARREGANDO -->
       <EstadoCarregamento v-if="carregando && !dadosCarregados" mensagem="Carregando dados do estoque..." />
 
-      <!-- ERRO -->
       <ErroCarregamento
         v-else-if="erroCarregamento && !dadosCarregados"
         :mensagem="erroCarregamento"
         @tentar-novamente="carregarTudo"
       />
 
-      <!-- CONTEÚDO DAS ABAS -->
       <div v-else class="tab-content">
 
-        <!-- ========================================== -->
-        <!-- ABA 2: INSUMOS                             -->
-        <!-- ========================================== -->
         <section v-if="abaAtiva === 'insumos'" class="secao-aba">
           <div class="toolbar-aba">
             <div class="busca-wrapper">
@@ -137,9 +132,6 @@
           </EstadoVazio>
         </section>
 
-        <!-- ========================================== -->
-        <!-- ABA 4: MOVIMENTAÇÕES DE INSUMOS            -->
-        <!-- ========================================== -->
         <section v-if="abaAtiva === 'mov-insumos'" class="secao-aba">
           <div class="toolbar-aba">
             <h3>Histórico de Movimentações de Insumos</h3>
@@ -196,9 +188,6 @@
       </div>
     </div>
 
-    <!-- ========================================== -->
-    <!-- MODAL: CADASTRO / EDIÇÃO DE INSUMO         -->
-    <!-- ========================================== -->
     <ModalFormulario v-if="modalInsumoAberto" :titulo="modoEdicaoInsumo ? 'Editar Insumo' : 'Novo Insumo'" @fechar="modalInsumoAberto = false">
 
       <form @submit.prevent="salvarInsumo">
@@ -298,9 +287,6 @@
       </form>
     </ModalFormulario>
 
-    <!-- ========================================== -->
-    <!-- MODAL: MOVIMENTAÇÃO DE INSUMO              -->
-    <!-- ========================================== -->
     <ModalFormulario v-if="modalMovInsumoAberto" titulo="Lançar Movimentação de Insumo" @fechar="modalMovInsumoAberto = false">
 
       <form @submit.prevent="salvarMovInsumo">
@@ -318,7 +304,6 @@
           <div class="form-group">
             <label for="mov-ins-tipo">Tipo de Movimentação *</label>
             <select id="mov-ins-tipo" v-model="formMovInsumo.tipo_movimentacao" required>
-              <!-- Entrada e Ajuste apenas para gerente/admin -->
               <option value="ENTRADA_MANUAL" :disabled="!podeGerenciarInsumos">
                 Entrada manual {{ !podeGerenciarInsumos ? '(Requer perfil de Gerente/Admin)' : '' }}
               </option>
@@ -408,8 +393,10 @@ import PageLayout from '@/components/PageLayout.vue'
 import ErroCarregamento from '@/components/ErroCarregamento.vue'
 import PrevisaoEstoqueWidget from '@/components/PrevisaoEstoqueWidget.vue'
 import BotaoImportarNota from '@/components/estoque/BotaoImportarNota.vue'
+import BotaoExportarCsv from '@/components/BotaoExportarCsv.vue'
 import { useRoute } from 'vue-router'
 import estoqueService from '@/services/estoqueService'
+import { csv } from '@/services/exportarCsv'
 import { formatarData, formatarQuantidade, mensagemDeErro, parseNumero, rotuloPorId } from '@/services/apiHelpers'
 import { useAuthStore } from '@/stores/auth'
 import { useToastStore } from '@/stores/toast'
@@ -420,21 +407,17 @@ const toastStore = useToastStore()
 const ABAS = ['insumos', 'mov-insumos']
 const route = useRoute()
 const abaAtiva = ref(ABAS.includes(route.query.aba) ? route.query.aba : 'insumos')
-// Muda a cada recarga para a previsão de estoque refletir a movimentação recém-lançada
 const versaoPrevisao = ref(0)
 const carregando = ref(false)
 const salvando = ref(false)
 const dadosCarregados = ref(false)
 const erroCarregamento = ref('')
 
-// Dados
 const insumos = ref([])
 const movimentacoesInsumo = ref([])
 
-// Filtros
 const filtroBuscaInsumo = ref('')
 
-// Modais
 const modalInsumoAberto = ref(false)
 const modoEdicaoInsumo = ref(false)
 const formInsumo = ref({
@@ -503,7 +486,44 @@ const movimentacoesInsumoOrdenadas = computed(() => {
   )
 })
 
-// Vem calculado do backend; mistura não tem saldo próprio
+async function secoesDoCsv() {
+  if (abaAtiva.value === 'mov-insumos') {
+    return [{
+      colunas: [
+        { titulo: 'Data e hora', valor: (m) => csv.dataHora(m.data_movimentacao) },
+        { titulo: 'Insumo', valor: (m) => m.insumo_nome },
+        { titulo: 'Tipo', valor: (m) => m.tipo_nome },
+        { titulo: 'Quantidade', valor: (m) => csv.numero(m.quantidade) },
+        { titulo: 'Saldo após', valor: (m) => csv.numero(m.saldo_apos) },
+        { titulo: 'Unidade', valor: (m) => m.unidade },
+        { titulo: 'Justificativa', valor: (m) => m.motivo },
+        { titulo: 'Observações', valor: (m) => m.observacoes },
+        { titulo: 'Responsável', valor: (m) => m.funcionario_nome },
+        { titulo: 'Estornada', valor: (m) => csv.simNao(m.estornada) },
+      ],
+      itens: movimentacoesInsumoOrdenadas.value,
+    }]
+  }
+  const previsoes = await estoqueService.listarPrevisoes({ limite: 100 }).catch(() => [])
+  const previsaoPorId = Object.fromEntries(previsoes.map((p) => [p.id, p]))
+  return [{
+    colunas: [
+      { titulo: 'Insumo', valor: (i) => i.nome },
+      { titulo: 'Tipo', valor: (i) => i.tipo_nome },
+      { titulo: 'Saldo', valor: (i) => (i.tipo === 'MI' ? '' : csv.numero(i.quantidade_atual)) },
+      { titulo: 'Estoque mínimo', valor: (i) => csv.numero(i.estoque_minimo) },
+      { titulo: 'Unidade', valor: (i) => i.unidade },
+      { titulo: 'Abaixo do mínimo', valor: (i) => csv.simNao(i.abaixo_do_minimo) },
+      { titulo: 'Validade', valor: (i) => csv.data(i.validade) },
+      { titulo: 'Fornecedor', valor: (i) => i.fornecedor },
+      { titulo: 'Consumo médio por dia', valor: (i) => csv.numero(previsaoPorId[i.id]?.consumoMedioDiario) },
+      { titulo: 'Acaba em', valor: (i) => csv.data(previsaoPorId[i.id]?.dataEstimada) },
+      { titulo: 'Composição da mistura', valor: (i) => (i.componentes?.length ? resumoReceita(i).replaceAll('\n', '; ') : '') },
+    ],
+    itens: insumosFiltrados.value,
+  }]
+}
+
 function estaAbaixoEstoqueMinimo(ins) {
   return ins.abaixo_do_minimo
 }
@@ -514,7 +534,6 @@ function resumoReceita(ins) {
     .join('\n')
 }
 
-// Componentes possíveis: insumos simples, fora o próprio insumo em edição
 const insumosSimples = computed(() => insumos.value.filter((i) => i.tipo !== 'MI' && i.id !== formInsumo.value.id))
 
 function adicionarComponente() {
@@ -523,7 +542,6 @@ function adicionarComponente() {
 
 const obterNomeInsumo = (insumoId) => rotuloPorId(insumos.value, insumoId, 'nome', 'Insumo')
 
-// INSUMOS
 function abrirModalNovoInsumo() {
   modoEdicaoInsumo.value = false
   formInsumo.value = {
@@ -563,7 +581,6 @@ async function salvarInsumo() {
   salvando.value = true
   try {
     if (modoEdicaoInsumo.value && formInsumo.value.id) {
-      // O saldo não vai no cadastro: só muda por movimentação
       await estoqueService.atualizarInsumo(formInsumo.value.id, {
         nome: formInsumo.value.nome,
         tipo: formInsumo.value.tipo,
@@ -590,7 +607,6 @@ async function salvarInsumo() {
 }
 
 async function excluirInsumo(ins) {
-  // Insumo com movimentações tem histórico e não é excluído: o backend explica o motivo
   if (!window.confirm(`Deseja realmente excluir o insumo "${ins.nome}"?`)) return
 
   try {
@@ -602,7 +618,6 @@ async function excluirInsumo(ins) {
   }
 }
 
-// MOVIMENTAÇÕES DE INSUMO
 function abrirModalMovInsumo(insumoId = '') {
   formMovInsumo.value = {
     insumo_id: insumoId,
@@ -614,7 +629,6 @@ function abrirModalMovInsumo(insumoId = '') {
   modalMovInsumoAberto.value = true
 }
 
-// Mesmas regras do EstoqueService: saída manual, perda e ajuste exigem justificativa; saldo não fica negativo
 const ehAjuste = computed(() => formMovInsumo.value.tipo_movimentacao === 'AJUSTE')
 const justificativaObrigatoria = computed(() => formMovInsumo.value.tipo_movimentacao !== 'ENTRADA_MANUAL')
 const saldoPrevisto = computed(() => {
@@ -674,7 +688,6 @@ async function salvarMovInsumo() {
   }
 }
 
-// Nota gravada: saldos, movimentações e a previsão de esgotamento mudam (carregarTudo refaz a previsão)
 const aoImportarNota = () => carregarTudo()
 
 onMounted(() => {

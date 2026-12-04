@@ -8,8 +8,9 @@
       <p>{{ subtitle }}</p>
     </div>
 
-    <!-- Qualquer view pode injetar aqui: WeatherWidget, filtro, botão de ação, etc. -->
-    <slot name="actions" />
+    <div v-if="$slots.actions" class="header-acoes">
+      <slot name="actions" />
+    </div>
   </header>
 </template>
 
@@ -30,6 +31,13 @@ defineProps({
   align-items: flex-start;
   flex-wrap: wrap;
   gap: 1rem;
+}
+
+.header-acoes {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
 }
 
 .dash-header h1 {

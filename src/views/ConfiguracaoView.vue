@@ -127,12 +127,15 @@
           <div class="config-group">
             <div class="dados-acoes">
               <ActionCard
-                icon="download"
-                title="Exportar Lotes (CSV)"
-                description="Baixe uma cópia de todos os lotes registrados."
+                icon="summarize"
+                title="Relatório geral do sistema (CSV)"
+                description="Uma planilha com todas as áreas: produção, lotes, colheitas, perdas, previsões, insumos, produto colhido, sensores, alertas e irrigação. Equipe e auditoria entram só para gerentes e administradores."
               >
                 <template #button>
-                  <button class="btn-outline">Exportar</button>
+                  <button class="btn-outline" :disabled="gerandoRelatorio" @click="baixarRelatorioGeral">
+                    <span class="material-symbols-outlined">{{ gerandoRelatorio ? 'hourglass_top' : 'download' }}</span>
+                    {{ gerandoRelatorio ? 'Gerando...' : 'Baixar relatório' }}
+                  </button>
                 </template>
               </ActionCard>
             </div>
@@ -169,13 +172,13 @@ import ToggleSwitch from "@/components/ToggleSwitch.vue";
 import ActionCard from "@/components/ActionCard.vue";
 import { useLocalizacao, rotuloCidade } from '@/composables/useLocalizacao';
 import { formatarDataHora, mensagemDeErro } from '@/services/apiHelpers';
+import relatorioService from '@/services/relatorioService';
 import { useToastStore } from '@/stores/toast';
 
 const route = useRoute();
 const router = useRouter();
 const toastStore = useToastStore();
 
-// Estrutura de dados para o menu lateral, evitando repetição de HTML
 const abas = [
   { id: 'localizacao', icon: 'location_on', label: 'Localização' },
   { id: 'notificacoes', icon: 'notifications', label: 'Notificações' },
@@ -184,15 +187,13 @@ const abas = [
   { id: 'sobre', icon: 'info', label: 'Sobre o Sistema' }
 ];
 
-// Estrutura de dados para a aba "Sobre", mantendo o template limpo
 const infosSistema = [
-  { label: 'Versão da Aplicação', value: '1.0' },
+  { label: 'Versão da Aplicação', value: '1.1.0' },
   { label: 'Stack Frontend', value: 'Vue.js' },
   { label: 'Licença de Uso', value: 'Projeto Acadêmico (FHO)' },
   { label: 'Suporte Técnico', value: 'Acesse o GitHub' }
 ];
 
-// Os avisos das outras telas trazem ?aba=localizacao para cair direto aqui
 const abaDaUrl = (aba) => (abas.some((a) => a.id === aba) ? aba : 'localizacao');
 const abaAtiva = ref(abaDaUrl(route.query.aba));
 watch(() => route.query.aba, (aba) => { abaAtiva.value = abaDaUrl(aba); });
@@ -200,13 +201,26 @@ watch(abaAtiva, (aba) => {
   if (route.query.aba !== aba) router.replace({ query: { ...route.query, aba } });
 });
 
+const gerandoRelatorio = ref(false);
+
+async function baixarRelatorioGeral() {
+  gerandoRelatorio.value = true;
+  try {
+    await relatorioService.baixarGeral();
+    toastStore.success('Relatório geral baixado.');
+  } catch (err) {
+    toastStore.error(mensagemDeErro(err, 'Não foi possível gerar o relatório geral.'));
+  } finally {
+    gerandoRelatorio.value = false;
+  }
+}
+
 const config = ref({
   notifTemp: true,
   notifUmid: true,
   darkMode: false
 });
 
-// --- Localização da propriedade ---
 const {
   localizacao, podeEditar, carregado: carregadoLocal, carregar, salvar, buscarCidades,
 } = useLocalizacao();
@@ -231,7 +245,6 @@ watch(termoBusca, (valor) => {
     resultados.value = [];
     return;
   }
-  // Espera o usuário parar de digitar para não consultar a cada letra
   temporizador = setTimeout(() => executarBusca(termo), 400);
 });
 
@@ -240,7 +253,7 @@ async function executarBusca(termo) {
   buscando.value = true;
   try {
     const lista = await buscarCidades(termo);
-    if (id !== ultimaBusca) return; // chegou uma resposta antiga depois de uma nova busca
+    if (id !== ultimaBusca) return;
     resultados.value = lista;
     if (lista.length === 1) selecionada.value = lista[0];
   } catch (err) {
@@ -286,35 +299,29 @@ function formatarCoordenada(valor, eixo) {
   return `${Math.abs(n).toFixed(4).replace('.', ',')}° ${hemisferio}`;
 }
 
-
 onMounted(() => carregar(true));
 onBeforeUnmount(() => clearTimeout(temporizador));
 </script>
 
 <style scoped>
-/* --- ESTILOS EXCLUSIVOS DA TELA DE CONFIGURAÇÃO --- */
 .config-layout { display: grid; grid-template-columns: 250px 1fr; gap: 30px; align-items: start; }
 
-/* Menu de Navegação */
 .config-nav { display: flex; flex-direction: column; gap: 8px; }
 .config-nav-item { background: transparent; border: none; padding: 12px 20px; border-radius: 12px; text-align: left; font-size: 0.95rem; font-weight: 600; color: #666; cursor: pointer; display: flex; align-items: center; gap: 10px; transition: 0.2s; }
 .config-nav-item:hover { background: rgba(255,255,255,0.5); }
 .config-nav-item.active { background: var(--primary-green); color: white; box-shadow: 0 4px 15px rgba(58,90,64,0.2); }
 
-/* Layout das Abas */
 .config-content { background: var(--glass-bg); border: 1px solid var(--glass-border); border-radius: 16px; padding: 30px; min-height: 500px; }
 .config-section { animation: fadeIn 0.3s; }
 @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
 .config-section-title { font-size: 1.4rem; font-weight: 700; color: var(--primary-dark); display: flex; align-items: center; gap: 10px; margin-bottom: 10px; padding-bottom: 15px; border-bottom: 1px solid rgba(0,0,0,0.05); }
 .config-descricao { color: #666; margin-bottom: 25px; font-size: 0.95rem; }
 
-/* Linhas de Configuração (Notificações/Sistema) */
 .config-group { display: flex; flex-direction: column; gap: 15px; }
 .config-row { display: flex; justify-content: space-between; align-items: center; background: rgba(255,255,255,0.4); padding: 15px 20px; border-radius: 12px; border: 1px solid rgba(0,0,0,0.03); }
 .config-row-info strong { display: block; color: var(--primary-dark); font-size: 1rem; margin-bottom: 4px; }
 .config-row-info p { margin: 0; color: #777; font-size: 0.85rem; }
 
-/* Localização */
 .local-atual { display: flex; align-items: flex-start; gap: 14px; background: rgba(255,255,255,0.6); padding: 18px 20px; border-radius: 12px; border: 1px solid rgba(58,90,64,0.15); }
 .local-atual > .material-symbols-outlined { font-size: 2rem; color: var(--primary-green); }
 .local-atual.vazio { background: #fff8e1; border-color: #ffe082; }
@@ -342,17 +349,14 @@ onBeforeUnmount(() => clearTimeout(temporizador));
 .btn-salvar { background: var(--primary-green); color: #fff; border: none; padding: 10px 18px; border-radius: 10px; font-weight: 600; cursor: pointer; }
 .btn-salvar:disabled { opacity: 0.6; cursor: wait; }
 
-/* Ações de Dados */
 .dados-acoes { display: grid; grid-template-columns: 1fr; gap: 15px; }
 
-/* Aba Sobre */
 .sobre-content { text-align: center; padding: 20px; }
 .sobre-logo { margin-bottom: 30px; }
 .sobre-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; text-align: left; background: rgba(255,255,255,0.5); padding: 25px; border-radius: 12px; }
 .sobre-item label { display: block; font-size: 0.75rem; color: #888; text-transform: uppercase; font-weight: 700; margin-bottom: 2px; }
 .sobre-item span { font-weight: 600; color: var(--primary-dark); }
 
-/* Responsividade */
 @media (max-width: 992px) {
   .config-layout { grid-template-columns: 1fr; }
 }

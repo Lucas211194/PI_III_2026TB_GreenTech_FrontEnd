@@ -1,6 +1,7 @@
 <template>
   <PageLayout title="Irrigação" subtitle="Válvulas de cada mesa, umidade do solo e quem está no comando: a equipe ou a IA">
     <template #header-actions>
+      <BotaoExportarCsv nome="irrigacao" :secoes="secoesDoCsv" :disabled="!status" />
       <button class="btn-outline btn-com-icone" :disabled="carregando" @click="carregarTudo">
         <span class="material-symbols-outlined" :class="{ 'anim-spin': carregando }">refresh</span>Atualizar
       </button>
@@ -13,7 +14,6 @@
       <ErroCarregamento v-else-if="erro && !status" :mensagem="erro" @tentar-novamente="carregarTudo" />
 
       <template v-else-if="status">
-        <!-- COMANDO: modo, chuva e resumo -->
         <section class="comando">
           <div class="bloco modo">
             <span class="rotulo">Quem controla as válvulas</span>
@@ -52,7 +52,6 @@
           </div>
         </section>
 
-        <!-- VÁLVULAS POR ESTUFA -->
         <section v-for="grupo in porEstufa" :key="grupo.estufa" class="estufa">
           <h3><span class="material-symbols-outlined">warehouse</span>{{ grupo.estufa }}</h3>
           <div class="grade-valvulas">
@@ -114,7 +113,6 @@
           Sem válvula (solução circulando nos perfis NFT): {{ status.mesas_sem_valvula.map((m) => m.mesa).join(', ') }}.
         </p>
 
-        <!-- HISTÓRICO -->
         <section class="historico">
           <div class="toolbar-historico">
             <nav class="tabs-nav" aria-label="Histórico da irrigação">
@@ -181,14 +179,15 @@
 </template>
 
 <script setup>
-// Irrigação: painel por mesa com acionamento manual (no modo manual), sugestão da IA e histórico
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import AvisoLocalizacao from '@/components/AvisoLocalizacao.vue'
+import BotaoExportarCsv from '@/components/BotaoExportarCsv.vue'
 import ErroCarregamento from '@/components/ErroCarregamento.vue'
 import EstadoCarregamento from '@/components/EstadoCarregamento.vue'
 import EstadoVazio from '@/components/EstadoVazio.vue'
 import PageLayout from '@/components/PageLayout.vue'
 import irrigacaoService from '@/services/irrigacaoService'
+import { csv } from '@/services/exportarCsv'
 import { formatarDataHora, formatarQuantidade, mensagemDeErro, parseNumero } from '@/services/apiHelpers'
 import { FEATURES } from '@/config/features'
 import { useToastStore } from '@/stores/toast'
@@ -239,7 +238,6 @@ function duracao(minutos) {
 const formatarMm = (valor) => `${formatarQuantidade(valor)} mm`
 const formatarPct = (valor) => parseNumero(valor).toLocaleString('pt-BR', { maximumFractionDigits: 1 })
 
-// A IA pede para mudar a válvula e ninguém executou ainda
 const pedeMudanca = (v) => ['abrir', 'fechar'].includes(v.ultima_decisao?.acao) && !v.ultima_decisao.executada
   && v.aberta === (v.ultima_decisao.acao === 'fechar')
 
@@ -250,15 +248,64 @@ function textoSugestao(v) {
   return `IA: ${d.irrigar ? 'irrigar' : 'não irrigar'} na última avaliação (${quando})`
 }
 
-// Cor pela faixa da cultura plantada (a mesma que a IA usa): abaixo pede água, acima está encharcado
 function classeSolo(v) {
   if (v.umidade_solo === null) return 'sem-dado'
   if (v.umidade_solo < v.faixa_solo.minima) return 'seco'
   return v.umidade_solo > v.faixa_solo.maxima ? 'encharcado' : 'ok'
 }
 
-// Observação sem as marcações internas ([SIMULADO] [IA] [MANUAL])
 const limparObservacao = (texto) => (texto || '—').replace(/\[(SIMULADO|IA|MANUAL)\]\s*/g, '')
+
+function secoesDoCsv() {
+  const valvulas = {
+    titulo: `Válvulas agora (modo ${status.value.modo_nome})`,
+    colunas: [
+      { titulo: 'Estufa', valor: (v) => v.estufa },
+      { titulo: 'Mesa', valor: (v) => v.mesa },
+      { titulo: 'Válvula', valor: (v) => v.valvula_id },
+      { titulo: 'Situação', valor: (v) => (v.aberta ? 'Aberta' : 'Fechada') },
+      { titulo: 'Desde', valor: (v) => csv.dataHora(v.desde) },
+      { titulo: 'Último comando por', valor: (v) => v.ultimo_comando_por },
+      { titulo: 'Umidade do solo (%)', valor: (v) => csv.numero(v.umidade_solo, 1) },
+      { titulo: 'Faixa da cultura (%)', valor: (v) => csv.faixa(v.faixa_solo?.minima, v.faixa_solo?.maxima) },
+      { titulo: 'Culturas', valor: (v) => v.culturas.join(', ') },
+      { titulo: 'Consumo hoje (L)', valor: (v) => csv.numero(v.consumo_hoje_l, 1) },
+      { titulo: 'Última decisão da IA', valor: (v) => v.ultima_decisao?.acao_nome },
+      { titulo: 'Justificativa da IA', valor: (v) => v.ultima_decisao?.justificativa },
+    ],
+    itens: status.value.valvulas,
+  }
+  const historico = aba.value === 'acionamentos'
+    ? {
+      titulo: 'Acionamentos',
+      colunas: [
+        { titulo: 'Data e hora', valor: (a) => csv.dataHora(a.data_registro) },
+        { titulo: 'Mesa', valor: (a) => a.mesa },
+        { titulo: 'Válvula', valor: (a) => a.valvula_id },
+        { titulo: 'Situação', valor: (a) => (a.status_atual ? 'Aberta' : 'Fechada') },
+        { titulo: 'Origem', valor: (a) => ORIGENS[a.origem]?.nome || a.origem },
+        { titulo: 'Fluxo (L/min)', valor: (a) => csv.numero(a.fluxo_l_min, 1) },
+        { titulo: 'Consumo do ciclo (L)', valor: (a) => csv.numero(a.consumo_ciclo_l, 1) },
+        { titulo: 'Observação', valor: (a) => limparObservacao(a.observacoes).replace(/^—$/, '') },
+        { titulo: 'Simulado', valor: (a) => csv.simNao(a.simulado) },
+      ],
+      itens: acionamentos.value,
+    }
+    : {
+      titulo: 'Decisões da IA',
+      colunas: [
+        { titulo: 'Data e hora', valor: (d) => csv.dataHora(d.horario) },
+        { titulo: 'Mesa', valor: (d) => d.mesa },
+        { titulo: 'Ação', valor: (d) => d.acao_nome },
+        { titulo: 'Confiança (%)', valor: (d) => csv.percentual(d.confianca) },
+        { titulo: 'Justificativa', valor: (d) => d.justificativa },
+        { titulo: 'Executada', valor: (d) => csv.simNao(d.executada) },
+        { titulo: 'Simulado', valor: (d) => csv.simNao(d.simulado) },
+      ],
+      itens: decisoes.value,
+    }
+  return [valvulas, historico]
+}
 
 async function carregarHistorico() {
   const mesa = filtros.mesa || undefined
@@ -336,7 +383,6 @@ async function avaliarAgora() {
   }
 }
 
-// Estado das válvulas muda sozinho (IA, sensores): atualiza enquanto a tela está aberta
 let relogio = null
 onMounted(() => {
   carregarTudo()
@@ -537,7 +583,6 @@ onUnmounted(() => clearInterval(relogio))
   overflow: hidden;
 }
 
-/* Faixa ideal da cultura: marcas por cima do nível lido */
 .barra .faixa {
   position: absolute;
   z-index: 1;

@@ -1,6 +1,7 @@
 <template>
   <PageLayout title="Produção" subtitle="O que está plantado em cada mesa e quando vai ser colhido">
     <template #header-actions>
+      <BotaoExportarCsv :nome="`producao-${filtros.visao}`" :secoes="secoesDoCsv" :disabled="!resumo" />
       <button class="btn-primary" @click="abrirNovoLote()">
         <span class="material-symbols-outlined">add</span>
         Novo lote
@@ -46,7 +47,6 @@
           </div>
         </div>
 
-        <!-- VISÃO POR ESTUFA -->
         <EstadoVazio v-if="filtros.visao === 'estufas' && !capacidade.length" icone="warehouse"
                      titulo="Nenhuma estufa cadastrada" texto="Para plantar, cadastre antes as estufas e as mesas, cada uma com a área em m².">
           <RouterLink to="/layout" class="btn-primary">Cadastrar estufas e mesas</RouterLink>
@@ -84,7 +84,6 @@
           </section>
         </template>
 
-        <!-- VISÃO EM LISTA -->
         <div v-else-if="filtros.visao === 'lista'" class="tabela-card">
           <table v-if="lotes.length" class="tabela-padrao">
             <thead>
@@ -128,14 +127,11 @@
           <EstadoVazio v-else compacto texto="Nenhum lote com esses filtros." />
         </div>
 
-        <!-- CALENDÁRIO -->
         <CalendarioColheitas v-else-if="filtros.visao === 'calendario'" :lotes="lotes" @abrir="abrirLote" />
 
-        <!-- PREVISÃO DE SAFRA E DISPONIBILIDADE -->
         <PrevisaoSafraPainel v-else-if="filtros.visao === 'previsao'" ref="painelPrevisao" :culturas="culturas"
                              @abrir="abrirLote" />
 
-        <!-- PERDAS NO CULTIVO -->
         <PerdasPainel v-else ref="painelPerdas" :culturas="culturas" />
       </template>
     </div>
@@ -165,6 +161,7 @@
 import { usePendencias } from '@/composables/usePendencias'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
+import BotaoExportarCsv from '@/components/BotaoExportarCsv.vue'
 import ErroCarregamento from '@/components/ErroCarregamento.vue'
 import EstadoCarregamento from '@/components/EstadoCarregamento.vue'
 import EstadoVazio from '@/components/EstadoVazio.vue'
@@ -181,6 +178,7 @@ import NovoLoteModal from '@/components/producao/NovoLoteModal.vue'
 import culturaService from '@/services/culturaService'
 import colheitaService from '@/services/colheitaService'
 import loteService from '@/services/loteService'
+import { csv } from '@/services/exportarCsv'
 import { alvoDeLote } from '@/config/producao'
 import { formatarData, formatarQuantidade, mensagemDeErro, parseNumero } from '@/services/apiHelpers'
 import { STATUS_LOTE, rotuloUnidade } from '@/config/culturas'
@@ -200,7 +198,6 @@ const VISOES = [
   { id: 'previsao', nome: 'Previsão', icone: 'insights' },
   { id: 'perdas', nome: 'Perdas', icone: 'heart_broken' },
 ]
-// Previsão e Perdas têm filtros próprios
 const VISOES_COM_FILTRO_DE_LOTES = ['estufas', 'lista', 'calendario']
 const ORDENACOES = [
   { valor: 'colheita', nome: 'Colheita mais próxima' },
@@ -210,7 +207,6 @@ const ORDENACOES = [
 ]
 const PADRAO = { visao: 'estufas', busca: '', cultura: '', ordering: 'colheita', encerrados: false }
 
-// Filtros na URL: o link já abre na mesma visão
 const filtros = reactive(Object.fromEntries(Object.entries(PADRAO).map(([campo, padrao]) => {
   const valor = route.query[campo]
   return [campo, valor === undefined ? padrao : (typeof padrao === 'boolean' ? valor === '1' : valor)]
@@ -227,7 +223,6 @@ const mesaPorEstufa = reactive({})
 
 const novoLote = ref(null)
 const loteColheita = ref(null)
-// O lote tem página própria: linha do tempo e todas as ações
 const abrirLote = (lote) => router.push(`/producao/lote/${lote.id}`)
 const lotePerda = ref(null)
 const loteManejo = ref(null)
@@ -238,7 +233,6 @@ const loteCancelar = ref(null)
 const podeGerenciar = computed(() => Boolean(authStore.isGerente || authStore.isAdmin))
 const ordensAbertas = ref([])
 const culturaPorId = computed(() => Object.fromEntries(culturas.value.map((c) => [c.id, c])))
-// Ordem aberta de cada lote: traz o que já foi colhido nas colheitas parciais
 const ordemPorLote = computed(() => Object.fromEntries(ordensAbertas.value.map((o) => [o.lote, o])))
 const colhidoPorLote = computed(() =>
   Object.fromEntries(ordensAbertas.value.map((o) => [o.lote, parseNumero(o.colhido_ate_agora)])))
@@ -268,6 +262,37 @@ const kpis = computed(() => {
       classe: r.manejos_atrasados ? 'kpi-alerta' : '' },
   ]
 })
+
+function lotesVisiveis() {
+  if (filtros.visao !== 'estufas') return lotes.value
+  return capacidade.value.flatMap((estufa) => lotesDaEstufa(estufa))
+}
+
+function secoesDoCsv() {
+  if (filtros.visao === 'previsao') return painelPrevisao.value?.secoesDoCsv() || []
+  if (filtros.visao === 'perdas') return painelPerdas.value?.secoesDoCsv() || []
+  return [{
+    colunas: [
+      { titulo: 'Lote', valor: (l) => l.codigo },
+      { titulo: 'Cultura', valor: (l) => l.cultura_nome },
+      { titulo: 'Estufa', valor: (l) => l.estufa_nome },
+      { titulo: 'Mesa', valor: (l) => l.mesa },
+      { titulo: 'Área (m²)', valor: (l) => csv.numero(l.area_m2) },
+      { titulo: 'Plantio', valor: (l) => csv.data(l.data_plantio) },
+      { titulo: 'Colheita prevista', valor: (l) => csv.data(l.data_prevista_colheita) },
+      { titulo: 'Dias restantes', valor: (l) => (['AT', 'PR'].includes(l.status) ? l.dias_restantes : '') },
+      { titulo: 'Ciclo (%)', valor: (l) => l.percentual_ciclo },
+      { titulo: 'Status', valor: (l) => l.status_nome },
+      { titulo: 'Esperado', valor: (l) => csv.numero(l.expectativa_ajustada ?? l.expectativa_producao) },
+      { titulo: 'Já colhido', valor: (l) => csv.numero(colhidoPorLote.value[l.id]) },
+      { titulo: 'Perda no cultivo', valor: (l) => csv.numero(l.perda_acumulada) },
+      { titulo: 'Unidade', valor: (l) => csv.unidade(l.unidade_producao) },
+      { titulo: 'Manejos pendentes', valor: (l) => l.manejos_pendentes },
+      { titulo: 'Manejo atrasado', valor: (l) => csv.simNao(l.manejo_atrasado) },
+    ],
+    itens: lotesVisiveis(),
+  }]
+}
 
 function lotesDaEstufa(estufa) {
   const mesa = mesaPorEstufa[estufa.estufa_id]
@@ -329,7 +354,6 @@ watch(filtros, () => {
   espera = setTimeout(() => carregarLotes().catch((err) => toastStore.error(mensagemDeErro(err))), 300)
 })
 
-// Depois de plantar, colher ou perder: resumo, capacidade e lotes mudam juntos
 async function aoAlterar(fecharModal) {
   fecharModal()
   await carregarTudo()

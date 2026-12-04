@@ -1,8 +1,10 @@
 <template>
   <PageLayout title="Histórico de Auditoria" subtitle="Registro de operações e alterações administrativas realizadas no sistema">
+  <template #header-actions>
+    <BotaoExportarCsv nome="auditoria" :secoes="secoesDoCsv" :disabled="!logsFiltrados.length" />
+  </template>
   <div class="historico-view">
     <div class="historico-container">
-      <!-- BARRA DE FILTROS E BUSCA -->
       <div class="toolbar-filtros">
         <div class="filtros-grupo">
           <div class="busca-wrapper">
@@ -36,10 +38,8 @@
         </button>
       </div>
 
-      <!-- CARREGANDO -->
       <EstadoCarregamento v-if="carregando" mensagem="Carregando registros de auditoria..." />
 
-      <!-- PERMISSÃO NEGADA (403) -->
       <div v-else-if="semPermissao" class="alerta-permissao" role="alert">
         <span class="material-symbols-outlined icone-alerta">lock</span>
         <h3>Acesso Restrito ao Histórico</h3>
@@ -49,14 +49,12 @@
         </span>
       </div>
 
-      <!-- ERRO GENÉRICO -->
       <ErroCarregamento
         v-else-if="erroCarregamento"
         :mensagem="erroCarregamento"
         @tentar-novamente="carregarHistorico"
       />
 
-      <!-- LISTAGEM EM TABELA -->
       <div v-else-if="itensPaginados.length > 0" class="tabela-card">
         <div class="tabela-responsive">
           <table class="tabela-auditoria">
@@ -87,7 +85,6 @@
           </table>
         </div>
 
-        <!-- PAGINAÇÃO -->
         <div v-if="totalPaginas > 1" class="paginacao-footer">
           <span class="info-paginacao">
             Página {{ paginaAtual }} de {{ totalPaginas }} ({{ logsFiltrados.length }} registros)
@@ -111,7 +108,6 @@
         </div>
       </div>
 
-      <!-- ESTADO VAZIO -->
       <EstadoVazio v-else icone="history_edu" titulo="Nenhum registro de auditoria encontrado" texto="O histórico registra ações administrativas realizadas através do painel de controle do servidor." />
     </div>
   </div>
@@ -119,12 +115,14 @@
 </template>
 
 <script setup>
+import BotaoExportarCsv from '@/components/BotaoExportarCsv.vue'
 import EstadoVazio from '@/components/EstadoVazio.vue'
 import EstadoCarregamento from '@/components/EstadoCarregamento.vue'
 import { ref, computed, onMounted } from 'vue'
 import PageLayout from '@/components/PageLayout.vue'
 import ErroCarregamento from '@/components/ErroCarregamento.vue'
 import funcionarioService from '@/services/funcionarioService'
+import { csv } from '@/services/exportarCsv'
 import { formatarDataHora, mensagemDeErro } from '@/services/apiHelpers'
 import { useToastStore } from '@/stores/toast'
 
@@ -202,6 +200,19 @@ const itensPaginados = computed(() => {
   return logsFiltrados.value.slice(inicio, inicio + itensPorPagina)
 })
 
+function secoesDoCsv() {
+  return [{
+    colunas: [
+      { titulo: 'Data e hora', valor: (l) => csv.dataHora(l.data_hora) },
+      { titulo: 'Usuário', valor: (l) => l.usuario },
+      { titulo: 'Ação', valor: (l) => l.acao },
+      { titulo: 'Módulo', valor: (l) => l.tabela_afetada },
+      { titulo: 'Registro', valor: (l) => l.registro_afetado },
+      { titulo: 'Detalhes', valor: (l) => l.detalhes },
+    ],
+    itens: logsFiltrados.value,
+  }]
+}
 
 onMounted(() => {
   carregarHistorico()

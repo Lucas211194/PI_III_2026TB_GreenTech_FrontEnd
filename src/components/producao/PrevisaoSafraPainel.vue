@@ -6,7 +6,6 @@
       <span class="material-symbols-outlined">arrow_forward</span>
     </RouterLink>
 
-    <!-- Previsão por semana -->
     <div class="toolbar-aba">
       <h3>Colheita prevista por semana</h3>
       <div class="filtros-linha">
@@ -75,7 +74,6 @@
 </template>
 
 <script setup>
-// Previsão de safra: modelo treinado com as colheitas encerradas, por semana e por cultura, e os lotes
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import EstadoCarregamento from '@/components/EstadoCarregamento.vue'
@@ -84,6 +82,7 @@ import GraficoBarras from '@/components/GraficoBarras.vue'
 import loteService from '@/services/loteService'
 import { formatarDataCurta, formatarQuantidade, mensagemDeErro } from '@/services/apiHelpers'
 import { rotuloUnidade } from '@/config/culturas'
+import { csv } from '@/services/exportarCsv'
 import { useToastStore } from '@/stores/toast'
 
 defineProps({ culturas: { type: Array, required: true } })
@@ -99,11 +98,9 @@ const carregando = ref(false)
 const pontos = (fracao) => formatarQuantidade((fracao || 0) * 100)
 const periodo = (inicio, fim) => (inicio === fim ? formatarDataCurta(inicio) : `${formatarDataCurta(inicio)} a ${formatarDataCurta(fim)}`)
 
-// Semanas de segunda a domingo: "30/11–06/12"
 const rotulosSemanas = computed(() => (safra.value?.semanas || [])
   .map((s) => `${formatarDataCurta(s.inicio)}–${formatarDataCurta(s.fim)}`))
 
-// Um gráfico por unidade (kg não soma com unidade), uma série empilhada por cultura
 const graficos = computed(() => {
   if (!safra.value) return []
   return ['KG', 'UN']
@@ -139,7 +136,47 @@ async function carregar() {
 
 watch(filtros, carregar)
 onMounted(carregar)
-defineExpose({ carregar })
+function secoesDoCsv() {
+  const s = safra.value
+  if (!s) return []
+  const porSemana = s.culturas.flatMap((c) => c.semanas
+    .map((v, i) => ({ cultura: c.cultura_nome, unidade: c.unidade, semana: s.semanas[i], ...v }))
+    .filter((v) => v.esperado))
+  return [
+    {
+      titulo: `Previsão de safra por semana (${filtros.semanas} semanas)`,
+      colunas: [
+        { titulo: 'Cultura', valor: (v) => v.cultura },
+        { titulo: 'Semana', valor: (v) => `${csv.data(v.semana.inicio)} a ${csv.data(v.semana.fim)}` },
+        { titulo: 'Esperado', valor: (v) => csv.numero(v.esperado) },
+        { titulo: 'Mínimo', valor: (v) => csv.numero(v.minimo) },
+        { titulo: 'Máximo', valor: (v) => csv.numero(v.maximo) },
+        { titulo: 'Unidade', valor: (v) => csv.unidade(v.unidade) },
+      ],
+      itens: porSemana,
+    },
+    {
+      titulo: 'Lotes da previsão',
+      colunas: [
+        { titulo: 'Lote', valor: (l) => l.codigo },
+        { titulo: 'Cultura', valor: (l) => l.cultura_nome },
+        { titulo: 'Mesa', valor: (l) => l.mesa },
+        { titulo: 'Colheita de', valor: (l) => csv.data(l.inicio) },
+        { titulo: 'Colheita até', valor: (l) => csv.data(l.fim) },
+        { titulo: 'Data pela ficha', valor: (l) => csv.data(l.data_prevista_ficha) },
+        { titulo: 'Total previsto', valor: (l) => csv.numero(l.total) },
+        { titulo: 'Mínimo', valor: (l) => csv.numero(l.total_minimo) },
+        { titulo: 'Máximo', valor: (l) => csv.numero(l.total_maximo) },
+        { titulo: 'Já colhido', valor: (l) => csv.numero(l.colhido) },
+        { titulo: 'Falta colher', valor: (l) => csv.numero(l.restante) },
+        { titulo: 'Unidade', valor: (l) => csv.unidade(l.unidade) },
+      ],
+      itens: s.lotes,
+    },
+  ]
+}
+
+defineExpose({ carregar, secoesDoCsv })
 </script>
 
 <style scoped>

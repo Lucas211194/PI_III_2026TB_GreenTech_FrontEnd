@@ -108,13 +108,13 @@
 </template>
 
 <script setup>
-// Estoque do produto colhido: saldo por cultura e embalagem, venda, perda pós-colheita e estorno
 import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import EstadoCarregamento from '@/components/EstadoCarregamento.vue'
 import EstadoVazio from '@/components/EstadoVazio.vue'
 import ModalFormulario from '@/components/ModalFormulario.vue'
 import produtoService from '@/services/produtoService'
+import { csv } from '@/services/exportarCsv'
 import { formatarDataHora, formatarQuantidade, mensagemDeErro, parseNumero } from '@/services/apiHelpers'
 import { rotuloUnidade } from '@/config/culturas'
 import { useToastStore } from '@/stores/toast'
@@ -152,6 +152,39 @@ async function carregar() {
 }
 
 watch(soComSaldo, carregar)
+
+function secoesDoCsv() {
+  return [
+    {
+      titulo: soComSaldo.value ? 'Produto colhido em estoque (só com saldo)' : 'Produto colhido em estoque',
+      colunas: [
+        { titulo: 'Cultura', valor: (p) => p.cultura_nome },
+        { titulo: 'Embalagem', valor: (p) => p.unidade_venda_nome || 'A granel' },
+        { titulo: 'Em estoque', valor: (p) => csv.numero(p.saldo) },
+        { titulo: 'Equivale a', valor: (p) => csv.numero(p.saldo_na_unidade_base) },
+        { titulo: 'Unidade base', valor: (p) => csv.unidade(p.unidade_base) },
+      ],
+      itens: saldos.value,
+    },
+    {
+      titulo: 'Histórico do produto',
+      colunas: [
+        { titulo: 'Data e hora', valor: (m) => csv.dataHora(m.data_hora) },
+        { titulo: 'Produto', valor: (m) => m.produto_nome },
+        { titulo: 'Tipo', valor: (m) => m.tipo_nome },
+        { titulo: 'Quantidade', valor: (m) => csv.numero(m.quantidade) },
+        { titulo: 'Saldo após', valor: (m) => csv.numero(m.saldo_apos) },
+        { titulo: 'Lote', valor: (m) => m.lote_codigo },
+        { titulo: 'Justificativa', valor: (m) => m.justificativa },
+        { titulo: 'Responsável', valor: (m) => m.funcionario_nome },
+        { titulo: 'Estornado', valor: (m) => csv.simNao(m.estornado) },
+      ],
+      itens: movimentos.value,
+    },
+  ]
+}
+
+defineExpose({ secoesDoCsv })
 
 function abrirSaida(produto, tipo) {
   saida.value = { produto, tipo, quantidade: null, justificativa: '' }

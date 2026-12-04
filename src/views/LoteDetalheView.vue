@@ -1,6 +1,7 @@
 <template>
   <PageLayout :title="lote ? `${lote.cultura_nome} · ${lote.codigo}` : 'Lote'" :subtitle="subtitulo">
     <template #header-actions>
+      <BotaoExportarCsv :nome="`lote-${lote?.codigo || route.params.id}`" :secoes="secoesDoCsv" :disabled="!lote" />
       <RouterLink to="/producao" class="btn-outline btn-com-icone">
         <span class="material-symbols-outlined">arrow_back</span>Produção
       </RouterLink>
@@ -76,9 +77,9 @@
 </template>
 
 <script setup>
-// Página do lote: a vida inteira dele (plantio, manejos, perdas, colheitas) e todas as ações num lugar só
 import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
+import BotaoExportarCsv from '@/components/BotaoExportarCsv.vue'
 import ErroCarregamento from '@/components/ErroCarregamento.vue'
 import EstadoCarregamento from '@/components/EstadoCarregamento.vue'
 import ModalConfirmacao from '@/components/ModalConfirmacao.vue'
@@ -92,6 +93,7 @@ import { alvoDeLote } from '@/config/producao'
 import colheitaService from '@/services/colheitaService'
 import culturaService from '@/services/culturaService'
 import loteService from '@/services/loteService'
+import { csv } from '@/services/exportarCsv'
 import { formatarData, formatarDataCurta, formatarQuantidade, mensagemDeErro, parseNumero } from '@/services/apiHelpers'
 import { rotuloUnidade } from '@/config/culturas'
 import { usePendencias } from '@/composables/usePendencias'
@@ -127,6 +129,57 @@ const subtitulo = computed(() => (lote.value
 
 const qtd = (valor) => `${formatarQuantidade(valor)} ${rotuloUnidade(lote.value?.unidade_producao)}`
 const periodo = (inicio, fim) => (inicio === fim ? formatarDataCurta(inicio) : `${formatarDataCurta(inicio)} a ${formatarDataCurta(fim)}`)
+
+async function secoesDoCsv() {
+  const l = lote.value
+  const unidade = csv.unidade(l.unidade_producao)
+  const eventos = await loteService.historico(l.id)
+  return [
+    {
+      titulo: `Lote ${l.codigo}`,
+      colunas: [{ titulo: 'Campo', valor: (c) => c[0] }, { titulo: 'Valor', valor: (c) => c[1] }],
+      itens: [
+        ['Cultura', l.cultura_nome],
+        ['Estufa', l.estufa_nome],
+        ['Mesa', l.mesa],
+        ['Área (m²)', csv.numero(l.area_m2)],
+        ['Plantio', csv.data(l.data_plantio)],
+        ['Colheita prevista', csv.data(l.data_prevista_colheita)],
+        ['Ciclo (dias)', l.ciclo_dias],
+        ['Status', l.status_nome],
+        ['Plantas estimadas', l.quantidade_plantas_estimada],
+        [`Produção esperada (${unidade})`, csv.numero(l.expectativa_ajustada ?? l.expectativa_producao)],
+        [`Perda no cultivo (${unidade})`, csv.numero(l.perda_acumulada)],
+        [`Total colhido (${unidade})`, csv.numero(totalColhido.value)],
+        ['Manejos pendentes', l.manejos_pendentes],
+        ['Observações', l.observacoes],
+      ],
+    },
+    {
+      titulo: 'Ordens de colheita',
+      colunas: [
+        { titulo: 'Status', valor: (o) => o.status_nome },
+        { titulo: 'Data prevista', valor: (o) => csv.data(o.data_prevista) },
+        { titulo: 'Encerrada em', valor: (o) => csv.data(o.encerrada_em) },
+        { titulo: 'Esperado', valor: (o) => csv.numero(o.esperado) },
+        { titulo: 'Colhido', valor: (o) => csv.numero(o.colhido_ate_agora) },
+        { titulo: 'Perda (%)', valor: (o) => csv.numero(o.perda_pct, 1) },
+        { titulo: 'Colheitas', valor: (o) => o.colheitas.length },
+      ],
+      itens: ordens.value,
+    },
+    {
+      titulo: 'Linha do tempo',
+      colunas: [
+        { titulo: 'Data e hora', valor: (e) => csv.dataHora(e.data_hora) },
+        { titulo: 'Tipo', valor: (e) => e.tipo_nome },
+        { titulo: 'Descrição', valor: (e) => e.descricao },
+        { titulo: 'Responsável', valor: (e) => e.usuario },
+      ],
+      itens: eventos,
+    },
+  ]
+}
 
 async function carregar() {
   carregando.value = true

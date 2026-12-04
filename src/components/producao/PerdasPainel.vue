@@ -51,7 +51,6 @@
 </template>
 
 <script setup>
-// Perdas no cultivo: totais por motivo e por cultura (kg e unidade separados, não se somam) e a lista
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import EstadoCarregamento from '@/components/EstadoCarregamento.vue'
 import EstadoVazio from '@/components/EstadoVazio.vue'
@@ -59,6 +58,7 @@ import GraficoBarras from '@/components/GraficoBarras.vue'
 import loteService from '@/services/loteService'
 import { formatarData, formatarQuantidade, mensagemDeErro } from '@/services/apiHelpers'
 import { MOTIVOS_PERDA, rotuloUnidade } from '@/config/culturas'
+import { csv } from '@/services/exportarCsv'
 import { useToastStore } from '@/stores/toast'
 
 defineProps({ culturas: { type: Array, required: true } })
@@ -72,7 +72,6 @@ const carregando = ref(false)
 
 const iconeMotivo = (valor) => MOTIVOS_PERDA.find((m) => m.valor === valor)?.icone || 'help'
 
-// Uma barra por motivo (ou cultura), com kg e unidades como séries separadas
 function montarGrafico(titulo, linhas) {
   const rotulos = [...new Set(linhas.map((l) => l.nome))]
   const series = SERIES
@@ -103,7 +102,39 @@ async function carregar() {
 
 watch(filtros, carregar)
 onMounted(carregar)
-defineExpose({ carregar })
+function secoesDoCsv() {
+  const resumoPor = (titulo, linhas) => ({
+    titulo,
+    colunas: [
+      { titulo: titulo.replace('Total por ', '').replace(/^./, (l) => l.toUpperCase()), valor: (l) => l.nome },
+      { titulo: 'Total perdido', valor: (l) => csv.numero(l.total) },
+      { titulo: 'Unidade', valor: (l) => csv.unidade(l.unidade) },
+      { titulo: 'Registros', valor: (l) => l.registros },
+    ],
+    itens: linhas,
+  })
+  return [
+    {
+      titulo: 'Perdas no cultivo',
+      colunas: [
+        { titulo: 'Data', valor: (p) => csv.data(p.data) },
+        { titulo: 'Lote', valor: (p) => p.lote_codigo },
+        { titulo: 'Cultura', valor: (p) => p.cultura_nome },
+        { titulo: 'Mesa', valor: (p) => p.mesa },
+        { titulo: 'Motivo', valor: (p) => p.motivo_nome },
+        { titulo: 'Quantidade', valor: (p) => csv.numero(p.quantidade_base) },
+        { titulo: 'Unidade', valor: (p) => csv.unidade(p.unidade_lote) },
+        { titulo: 'Descrição', valor: (p) => p.descricao },
+        { titulo: 'Responsável', valor: (p) => p.funcionario_nome },
+      ],
+      itens: perdas.value,
+    },
+    resumoPor('Total por motivo', resumo.value.por_motivo),
+    resumoPor('Total por cultura', resumo.value.por_cultura),
+  ]
+}
+
+defineExpose({ carregar, secoesDoCsv })
 </script>
 
 <style scoped>
