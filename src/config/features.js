@@ -1,8 +1,3 @@
-/**
- * Configuração de Feature Flags para o modelo Stand-by / Plug-and-Play.
- * Quando desligadas (false), a interface oculta ou desabilita os controles
- * e exibe o componente RecursoIndisponivel, sem realizar chamadas de rede.
- */
 
 const parseEnvBool = (value) => value === 'true'
 

@@ -27,12 +27,10 @@
 </template>
 
 <script setup>
-// Guia do usuário novo, na ordem do ciclo. Some quando tudo está feito (ou quando a pessoa esconde).
 import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 
 const props = defineProps({
-  /** { estrutura, culturas, insumos, fichas, plantio }: true quando o passo já foi feito */
   estado: { type: Object, required: true },
 })
 
@@ -66,7 +64,7 @@ function esconder() {
   try {
     localStorage.setItem(CHAVE, '1')
   } catch {
-    // sem armazenamento: some só nesta sessão
+    return
   }
 }
 </script>

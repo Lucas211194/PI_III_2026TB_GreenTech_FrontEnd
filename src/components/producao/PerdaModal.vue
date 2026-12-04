@@ -59,8 +59,6 @@
 </template>
 
 <script setup>
-// Perda no cultivo. A conversão de plantas para a unidade do lote segue o backend:
-// cada planta vale (produção esperada / plantas estimadas).
 import { computed, ref } from 'vue'
 import ModalFormulario from '@/components/ModalFormulario.vue'
 import loteService from '@/services/loteService'
@@ -78,7 +76,6 @@ const unidade = ref('UN')
 const motivo = ref('PRAGA')
 const descricao = ref('')
 const salvando = ref(false)
-// Encerrar o lote como perdido precisa de confirmação explícita (o backend também exige)
 const confirmado = ref(false)
 
 const unidadeLote = computed(() => rotuloUnidade(props.lote.unidade_producao))

@@ -91,8 +91,6 @@
 </template>
 
 <script setup>
-// Colheita na regra do sistema: o total colhido (na unidade da cultura ou em embalagens); se for a última,
-// a ordem é encerrada e a perda sai da diferença para o esperado. O backend refaz as mesmas contas.
 import { computed, ref, watch } from 'vue'
 import ModalFormulario from '@/components/ModalFormulario.vue'
 import colheitaService from '@/services/colheitaService'
@@ -101,11 +99,6 @@ import { rotuloUnidade } from '@/config/culturas'
 import { useToastStore } from '@/stores/toast'
 
 const props = defineProps({
-  /**
-   * Lotes que podem ser colhidos, já no formato do formulário (ver alvoDeColheita em config/producao.js):
-   * { lote_id, ordem_id, codigo, cultura_nome, mesa, unidade, esperado, colhido_ate_agora,
-   *   perda_no_cultivo, fator_perda_padrao_pct, embalagens: [{ id, nome, quantidade_base, padrao }] }
-   */
   opcoes: { type: Array, required: true },
   loteInicial: { type: Number, default: null },
 })
@@ -128,7 +121,6 @@ const unidadeBase = computed(() => rotuloUnidade(alvo.value?.unidade))
 const embalagem = (id) => embalagens.value.find((e) => e.id === id) || null
 const passo = computed(() => (medida.value === 'base' && unidadeBase.value === 'kg' ? 0.1 : 1))
 
-// Ao trocar de lote: guarda na embalagem padrão da cultura e sugere encerrar se ainda não houve colheita
 watch(alvo, (a) => {
   embalarEm.value = a?.embalagens?.find((e) => e.padrao)?.id ?? null
   medida.value = 'base'
@@ -141,7 +133,6 @@ const quantidadeBase = computed(() => {
   return qtd * parseNumero(embalagem(medida.value)?.quantidade_base)
 })
 
-// Mesma regra do backend: embalagens inteiras na embalagem escolhida, a sobra a granel
 const conversao = computed(() => {
   if (!(quantidadeBase.value > 0)) return ''
   if (medida.value !== 'base') {

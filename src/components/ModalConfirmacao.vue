@@ -18,7 +18,6 @@
 
         <div class="modal-content">
           <p>{{ mensagem }}</p>
-          <!-- Detalhes extras da confirmação (resumo, lista de itens...) -->
           <slot />
         </div>
 
@@ -98,7 +97,6 @@ function cancelar() {
   }
 }
 
-// Captura global da tecla Escape para garantir acessibilidade
 function handleKeydown(e) {
   if (props.ativo && e.key === 'Escape') {
     cancelar()
@@ -111,7 +109,6 @@ watch(
     if (newVal) {
       document.addEventListener('keydown', handleKeydown)
       await nextTick()
-      // Move o foco automaticamente para o botão primário ao abrir o modal
       btnConfirmarRef.value?.focus()
     } else {
       document.removeEventListener('keydown', handleKeydown)

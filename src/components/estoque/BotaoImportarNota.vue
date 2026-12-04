@@ -6,7 +6,6 @@
 </template>
 
 <script setup>
-// Botão "Importar NF" com a janela de importação; usado onde a compra acontece (Estoque, previsão de esgotamento)
 import { ref, watch } from 'vue'
 import ImportarNotaModal from '@/components/estoque/ImportarNotaModal.vue'
 
@@ -14,7 +13,6 @@ const props = defineProps({
   rotulo: { type: String, default: 'Importar NF' },
   variante: { type: String, default: 'btn-primary' },
   compacto: { type: Boolean, default: false },
-  // Abre a janela já ao montar (ex.: link antigo /ocr-notas)
   abrir: { type: Boolean, default: false },
 })
 const emit = defineEmits(['importado'])

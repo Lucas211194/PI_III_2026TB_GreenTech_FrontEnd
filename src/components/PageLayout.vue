@@ -27,7 +27,6 @@ defineProps({
 </script>
 
 <style scoped>
-/* Corpo de todas as telas: mesmo recuo do cabeçalho e largura total */
 .conteudo-pagina {
   padding: 1.5rem 40px 40px;
 }

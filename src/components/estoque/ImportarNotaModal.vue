@@ -4,7 +4,6 @@
       <p v-if="!dadosProcessados" class="subtitulo">
         Envie o XML da NF-e (recomendado) ou o PDF do DANFE. Os itens entram no estoque como insumos.
       </p>
-      <!-- ÁREA DE UPLOAD -->
       <section v-if="!dadosProcessados" class="upload-section">
         <div
           class="dropzone"
@@ -36,7 +35,6 @@
         </div>
       </section>
 
-      <!-- RESULTADO DO PROCESSAMENTO -->
       <section v-else class="resultado-section">
         <div :class="['aviso-leitura', ORIGENS[dadosNota.origem]?.classe]">
           <span class="material-symbols-outlined">{{ ORIGENS[dadosNota.origem]?.icone }}</span>
@@ -169,7 +167,6 @@
       </section>
     </div>
 
-    <!-- MODAL DE CONFIRMAÇÃO DE DESTINO -->
     <ModalConfirmacao
       :ativo="exibirModalConfirmacao"
       titulo="Confirmar Entrada em Massa"
@@ -194,8 +191,6 @@
 </template>
 
 <script setup>
-// Importação de NF-e (XML ou DANFE em PDF) em janela: lê, deixa revisar os itens e grava como entrada de insumos.
-// Aberto pelo BotaoImportarNota (Estoque e previsão de esgotamento no painel).
 import EstadoCarregamento from '@/components/EstadoCarregamento.vue'
 import ModalConfirmacao from '@/components/ModalConfirmacao.vue'
 import ModalFormulario from '@/components/ModalFormulario.vue'
@@ -225,7 +220,6 @@ const formatoInfoTexto = computed(() => {
     : 'XML da NF-e (leitura exata) ou PDF do DANFE gerado pelo emissor'
 })
 
-// Como os dados foram lidos: define o quanto o usuário precisa revisar
 const ORIGENS = {
   xml: { titulo: 'Lido do XML da NF-e: dados exatos.', icone: 'verified', classe: 'origem-exata' },
   danfe: { titulo: 'Lido do PDF (DANFE). Confira os dados antes de salvar.', icone: 'fact_check', classe: 'origem-conferir' },
@@ -377,7 +371,6 @@ function formatarMoeda(val) {
 async function confirmarGravacaoEstoque() {
   salvando.value = true
   try {
-    // Identificação da nota vai junto para o servidor barrar a mesma nota importada duas vezes
     const payload = {
       origem: dadosNota.value.origem || 'manual',
       chaveAcesso: dadosNota.value.chaveAcesso,
@@ -410,7 +403,6 @@ async function confirmarGravacaoEstoque() {
 </script>
 
 <style scoped>
-/* Remover item detectado: ícone sempre vermelho */
 .btn-remover {
   color: var(--color-danger);
 }
@@ -605,9 +597,6 @@ async function confirmarGravacaoEstoque() {
     grid-column: auto;
   }
 }
-
-
-
 
 .resumo-confirmacao {
   background-color: var(--color-background);

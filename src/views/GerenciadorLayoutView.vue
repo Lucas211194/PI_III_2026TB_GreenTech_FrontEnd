@@ -14,7 +14,6 @@
 
     <div class="layout-view">
 
-      <!-- PAINEL DE GESTÃO FÍSICA (ESTUFAS E MESAS) -->
       <transition name="fade">
         <EstruturaFisicaPanel
           v-if="exibirPainelGerenciamento"
@@ -22,17 +21,14 @@
         />
       </transition>
 
-      <!-- CARREGANDO -->
       <EstadoCarregamento v-if="carregando" mensagem="Montando layout físico das estufas..." />
 
-      <!-- ERRO -->
       <ErroCarregamento
         v-else-if="erroCarregamento"
         :mensagem="erroCarregamento"
         @tentar-novamente="carregarDados"
       />
 
-      <!-- GRADE DE ESTUFAS E MESAS -->
       <div v-else-if="estufasAgrupadas.length > 0" class="estufas-grid">
         <div
           v-for="estufa in estufasAgrupadas"
@@ -57,7 +53,6 @@
             </div>
           </div>
 
-          <!-- MESAS DA ESTUFA -->
           <div class="mesas-grid">
             <div
               v-for="mesa in estufa.mesas"
@@ -71,7 +66,6 @@
                 </span>
               </div>
 
-              <!-- LOTES EM CULTIVO NA MESA (a área pode ser dividida entre lotes) -->
               <div v-if="mesa.lotesAtivos.length" class="mesa-lote-info">
                 <div v-for="lote in mesa.lotesAtivos" :key="lote.id" class="lote-na-mesa">
                   <div class="cultura-nome">
@@ -86,7 +80,6 @@
                 <span class="texto-ocupacao">{{ formatarQuantidade(areaLivre(mesa)) }} de {{ formatarQuantidade(mesa.area_m2) }} m² livres</span>
               </div>
 
-              <!-- MESA SEM LOTE ATIVO -->
               <div v-else class="mesa-vazia">
                 <span class="material-symbols-outlined icone-vazio">crop_free</span>
                 <p>Mesa disponível</p>
@@ -96,7 +89,6 @@
           </div>
         </div>
 
-        <!-- MESAS AVULSAS (SEM ESTUFA VINCULADA / AUTO) -->
         <div v-if="mesasSemEstufa.length > 0" class="card-estufa estufa-avulsa">
           <div class="estufa-cabecalho">
             <div class="estufa-info-principal">
@@ -118,7 +110,6 @@
                 <span class="mesa-identificacao font-destaque">{{ mesa.identificacao }}</span>
                 <span class="badge-status-mesa">{{ mesa.status_mesa || 'livre' }}</span>
               </div>
-              <!-- Plantio só acontece em mesa de estufa -->
               <div class="mesa-vazia">
                 <p>Fora de estufa: não recebe plantio</p>
               </div>
@@ -127,7 +118,6 @@
         </div>
       </div>
 
-      <!-- VAZIO -->
       <EstadoVazio v-else icone="grid_off" titulo="Nenhuma estufa cadastrada no sistema" texto="Utilize o painel de gerenciamento físico para cadastrar suas estufas e mesas de cultivo.">
         <button class="btn-primario" @click="exibirPainelGerenciamento = true">
           Cadastrar Primeira Estufa
@@ -181,7 +171,6 @@ async function carregarDados() {
   }
 }
 
-// Em cultivo ou pronto para colher: ocupando área da mesa
 function lotesAtivosDaMesa(mesaId) {
   return lotes.value.filter((l) => l.mesa_id === mesaId && ['AT', 'PR'].includes(l.status))
 }

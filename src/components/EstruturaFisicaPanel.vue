@@ -26,10 +26,8 @@
       </button>
     </div>
 
-    <!-- CARREGANDO -->
     <EstadoCarregamento v-if="carregando" mensagem="Carregando estrutura física..." compacto />
 
-    <!-- ABA: ESTUFAS -->
     <div v-else-if="abaInterna === 'estufas'" class="conteudo-tab">
       <div v-if="estufas.length > 0" class="tabela-wrapper">
         <table class="tabela-estrutura">
@@ -71,7 +69,6 @@
       <EstadoVazio v-else compacto texto="Nenhuma estufa cadastrada." />
     </div>
 
-    <!-- ABA: MESAS -->
     <div v-else-if="abaInterna === 'mesas'" class="conteudo-tab">
       <div v-if="mesas.length > 0" class="tabela-wrapper">
         <table class="tabela-estrutura">
@@ -113,7 +110,6 @@
       <EstadoVazio v-else compacto texto="Nenhuma mesa cadastrada." />
     </div>
 
-    <!-- MODAL ESTUFA -->
     <ModalFormulario v-if="modalEstufaAberto" :titulo="modoEdicaoEstufa ? 'Editar Estufa' : 'Nova Estufa'" estreito @fechar="modalEstufaAberto = false">
       <form @submit.prevent="salvarEstufa">
         <div class="form-group">
@@ -150,7 +146,6 @@
       </form>
     </ModalFormulario>
 
-    <!-- MODAL MESA -->
     <ModalFormulario v-if="modalMesaAberto" :titulo="modoEdicaoMesa ? 'Editar Mesa' : 'Nova Mesa de Cultivo'" estreito @fechar="modalMesaAberto = false">
       <form @submit.prevent="salvarMesa">
         <div class="form-group">
@@ -256,19 +251,16 @@ async function carregarDados() {
   }
 }
 
-// m² das mesas já vinculadas à estufa (opcionalmente ignorando uma mesa, ao editar)
 function areaAlocada(estufaId, ignorarMesaId = null) {
   return mesas.value
     .filter((m) => m.estufa === estufaId && m.id !== ignorarMesaId)
     .reduce((total, m) => total + Number(m.area_m2 || 0), 0)
 }
 
-// Edição de estufa: não pode ficar abaixo do que as mesas já ocupam
 const minimoAreaEstufa = computed(() =>
   formEstufa.value.id ? areaAlocada(formEstufa.value.id) : 0,
 )
 
-// Modal de mesa: quanto ainda cabe na estufa selecionada (null = mesa sem estufa, sem limite)
 const disponivelParaMesa = computed(() => {
   const estufaId = formMesa.value.estufa
   if (!estufaId) return null
@@ -308,7 +300,6 @@ function editarEstufa(est) {
 
 function editarMesa(m) {
   modoEdicaoMesa.value = true
-  // "ocupada" é calculado pelo back-end; no formulário a mesa ocupada segue como livre
   formMesa.value = { ...m, status_mesa: m.status_mesa === 'manutencao' ? 'manutencao' : 'livre' }
   modalMesaAberto.value = true
 }

@@ -56,7 +56,6 @@ export const useAuthStore = defineStore('auth', {
         try {
           await authService.sair(refresh)
         } catch (err) {
-          // Falhas de rede na chamada de blacklist não bloqueiam a saída local
           console.warn('Não foi possível invalidar o token no servidor:', err)
         }
       }

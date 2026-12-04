@@ -15,7 +15,6 @@
     </nav>
 
     <form novalidate @submit.prevent="salvar">
-      <!-- ABA 1: PARÂMETROS -->
       <section v-show="abaAtiva === 'parametros'">
         <div class="form-row">
           <div class="form-group">
@@ -109,7 +108,6 @@
         </div>
       </section>
 
-      <!-- ABA 2: ESPAÇAMENTO -->
       <section v-show="abaAtiva === 'espacamento'" class="aba-espacamento">
         <div class="espacamento-campos">
           <div class="form-group">
@@ -136,7 +134,6 @@
         </figure>
       </section>
 
-      <!-- ABA 3: INSUMOS PADRÃO -->
       <section v-show="abaAtiva === 'insumos'">
         <p class="dica">
           O plantio baixa os insumos da fase <strong>Plantio</strong> uma vez; os de <strong>Manejo</strong> são baixados
@@ -206,7 +203,6 @@
         </div>
       </section>
 
-      <!-- ABA 4: VENDA -->
       <section v-show="abaAtiva === 'venda'">
         <p class="dica">
           Embalagens em que a cultura é vendida. Na colheita, o total informado é convertido nelas
@@ -256,7 +252,6 @@
 </template>
 
 <script setup>
-// Ficha técnica da cultura em abas. A ficha inteira (com os insumos padrão) vai numa requisição só.
 import { computed, onMounted, ref } from 'vue'
 import ModalFormulario from '@/components/ModalFormulario.vue'
 import culturaService from '@/services/culturaService'
@@ -266,7 +261,6 @@ import { OPCOES_CATEGORIA } from '@/config/culturas'
 import { useToastStore } from '@/stores/toast'
 
 const props = defineProps({
-  // null = cadastro novo
   cultura: { type: Object, default: null },
 })
 const emit = defineEmits(['fechar', 'salvo'])
@@ -331,7 +325,6 @@ const tentouSalvar = ref(false)
 
 const positivo = (v) => typeof v === 'number' && v > 0
 
-// Mesmas regras do backend, para avisar antes de enviar
 const erros = computed(() => {
   const f = form.value
   const e = {}
@@ -381,12 +374,10 @@ const plantasPorM2 = computed(() =>
   10000 / (form.value.espacamento_entre_plantas_cm * form.value.espacamento_entre_linhas_cm),
 )
 
-// Desenho de 1 m²: colunas = linhas de plantio, cada uma com as plantas espaçadas
 const grade = computed(() => {
   const colunas = Math.max(1, Math.floor(100 / form.value.espacamento_entre_linhas_cm))
   const porLinha = Math.max(1, Math.floor(100 / form.value.espacamento_entre_plantas_cm))
   const total = colunas * porLinha
-  // Espaçamento muito pequeno: desenha só fileiras inteiras até o limite
   const desenhadas = Math.min(total, Math.max(1, Math.floor(MAX_PLANTAS_DESENHADAS / colunas)) * colunas)
   return { colunas, total, desenhadas, cortada: desenhadas < total }
 })
@@ -394,7 +385,6 @@ const grade = computed(() => {
 const insumoPorId = computed(() => Object.fromEntries(insumos.value.map((i) => [i.id, i])))
 const unidadeDe = (id) => insumoPorId.value[id]?.unidade || ''
 
-// Mesma conta do backend (cultura/services.py): manejo a cada N dias, sem contar o dia da colheita
 const consumo = computed(() => form.value.insumos_padrao.map((item) => {
   const insumo = insumoPorId.value[item.insumo] || {}
   const porAplicacao = item.quantidade_por_m2 * (areaCalculo.value || 0)
@@ -403,7 +393,6 @@ const consumo = computed(() => form.value.insumos_padrao.map((item) => {
   const saldo = parseNumero(insumo.quantidade_atual)
   return {
     chave: item.chave, nome: insumo.nome, unidade: insumo.unidade, porAplicacao, aplicacoes, total, saldo,
-    // Mistura não tem saldo próprio; a conferência dos componentes acontece no plantio
     falta: insumo.tipo === 'MI' ? 0 : total - saldo,
   }
 }))
@@ -417,7 +406,6 @@ function adicionarEmbalagem() {
   lista.push({ chave: proximaChave++, id: null, nome: '', quantidade_base: null, padrao: !lista.length })
 }
 
-// Só uma padrão: marcar uma desmarca as outras
 function marcarPadrao(alvo) {
   form.value.unidades_venda.forEach((u) => { u.padrao = u === alvo })
 }

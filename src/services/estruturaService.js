@@ -2,7 +2,6 @@ import apiClient from '@/services/api'
 import { extrairLista } from '@/services/apiHelpers'
 
 export const estruturaService = {
-  // ESTUFAS
   async listarEstufas() {
     const res = await apiClient.get('/estufa/')
     return extrairLista(res.data)
@@ -23,7 +22,6 @@ export const estruturaService = {
     return res.data
   },
 
-  // MESAS
   async listarMesas() {
     const res = await apiClient.get('/mesa/')
     return extrairLista(res.data)

@@ -17,13 +17,11 @@
 </template>
 
 <script setup>
-// Linha do tempo do lote: plantio, baixas de insumo (plantio e manejo), alterações, perda e colheita
 import { ref, watch } from 'vue'
 import EstadoCarregamento from '@/components/EstadoCarregamento.vue'
 import loteService from '@/services/loteService'
 import { formatarDataHora, mensagemDeErro } from '@/services/apiHelpers'
 
-// versao: mude o valor para recarregar (depois de uma ação no lote)
 const props = defineProps({ loteId: { type: Number, required: true }, versao: { type: Number, default: 0 } })
 
 const ICONES = { plantio: 'potted_plant', baixa: 'inventory_2', manejo: 'compost', colheita: 'agriculture',

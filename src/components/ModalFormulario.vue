@@ -13,14 +13,10 @@
 </template>
 
 <script setup>
-// Janela de formulário: fundo escuro, cabeçalho com título e fechar; o formulário vem no slot.
-// Campos (.form-group, .form-row) e botões (.modal-actions) usam o estilo global de formulários.
 defineProps({
   titulo: { type: String, required: true },
   estreito: { type: Boolean, default: false },
-  // Formulário com tabela (ex.: ficha técnica)
   largo: { type: Boolean, default: false },
-  // Revisão de documento com tabela larga (ex.: importação de nota fiscal)
   amplo: { type: Boolean, default: false },
 })
 const emit = defineEmits(['fechar'])

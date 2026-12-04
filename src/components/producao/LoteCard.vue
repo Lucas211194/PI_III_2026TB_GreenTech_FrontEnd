@@ -84,7 +84,6 @@ import { STATUS_LOTE, categoriaDe, rotuloUnidade } from '@/config/culturas'
 const props = defineProps({
   lote: { type: Object, required: true },
   podeCancelar: { type: Boolean, default: false },
-  // Soma das colheitas parciais da ordem aberta
   colhido: { type: Number, default: 0 },
 })
 const emit = defineEmits(['colher', 'perda', 'historico', 'cancelar', 'manejo'])
@@ -96,7 +95,6 @@ const emCultivo = computed(() => ['AT', 'PR'].includes(props.lote.status))
 const perda = computed(() => parseNumero(props.lote.perda_acumulada))
 const diaDoCiclo = computed(() => props.lote.ciclo_dias - props.lote.dias_restantes)
 
-// Previsão de safra: quando o histórico indica outra data ou uma colheita que se estende por dias
 const textoJanela = computed(() => {
   const p = props.lote.previsao
   if (!p || (p.inicio === props.lote.data_prevista_colheita && p.inicio === p.fim)) return ''
@@ -111,7 +109,6 @@ const tituloEsperado = computed(() => {
   return p ? `${ficha}. Faixa provável: ${formatarQuantidade(p.total_minimo)} a ${formatarQuantidade(p.total_maximo)} ${unidade.value}` : ficha
 })
 
-// O que a pessoa precisa saber primeiro: quando colher
 const prazo = computed(() => {
   const dias = props.lote.dias_restantes
   if (!emCultivo.value) return { texto: status.value.nome, icone: 'task_alt', classe: 'encerrado' }

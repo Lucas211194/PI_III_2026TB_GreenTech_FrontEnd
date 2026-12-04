@@ -2,11 +2,10 @@ import { reactive } from 'vue'
 import alertaService from '@/services/alertaService'
 import loteService from '@/services/loteService'
 
-// Contadores de tarefas do menu e da tela Hoje (estado único, compartilhado entre os componentes)
 const estado = reactive({
-  manejos: { total: 0, urgente: 0 },     // manejos sugeridos esperando confirmação (urgente: atrasados)
-  colheitas: { total: 0, urgente: 0 },   // lotes na data de colher (urgente: atrasados)
-  alertas: { total: 0, urgente: 0 },     // alertas ativos (urgente: críticos)
+  manejos: { total: 0, urgente: 0 },
+  colheitas: { total: 0, urgente: 0 },
+  alertas: { total: 0, urgente: 0 },
   carregadoEm: null,
 })
 
@@ -28,7 +27,6 @@ async function buscar() {
 }
 
 export function usePendencias() {
-  /** Recarrega os contadores; chamadas simultâneas compartilham a mesma requisição */
   function atualizar() {
     if (!pedido) pedido = buscar().finally(() => { pedido = null })
     return pedido

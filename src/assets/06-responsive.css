@@ -1,34 +1,10 @@
-/**
- * 06-responsive.css
- * Camada de responsividade global do GreenTech ERP.
- *
- * Esta camada é carregada por último (ver main.css)
- *
- * Observação: AppSidebar.vue, DashHeader.vue, DashboardView.vue e outros
- * componentes já possuem seus próprios @media internos (scoped) para o que
- * é específico deles. Este arquivo cobre as classes globais definidas em
- * 03-layout.css, 04-components.css e 05-modules.css.
- */
 
-/* ==========================================================================
-   1. TABLET GRANDE / DESKTOP PEQUENO (<= 1200px)
-   ========================================================================== */
 
 @media (max-width: 1200px) {
   .config-layout {
     grid-template-columns: 1fr;
   }
 }
-
-/* ==========================================================================
-   2. TABLET (<= 992px)
-   Colunas duplas viram coluna única; grids de resumo reduzem densidade.
-   ========================================================================== */
-
-/* ==========================================================================
-   3. MOBILE / TABLET PEQUENO (<= 768px)
-   Empilhamento geral: header, barras de ação, formulários e botões.
-   ========================================================================== */
 
 @media (max-width: 768px) {
   .main-content {
@@ -37,8 +13,6 @@
     margin-right: 0;
     padding-top: 20px !important;
   }
-
-  /* --- Cabeçalhos e barras superiores --- */
 
   .dash-header {
     padding: 20px 15px 14px !important;
@@ -53,21 +27,15 @@
     font-size: 1.5rem !important;
   }
 
-  /* --- Containers e páginas internas --- */
   .historico-container {
     padding-left: var(--page-inline-padding-mobile) !important;
     padding-right: var(--page-inline-padding-mobile) !important;
   }
 
-  /* --- Grids de formulário e de detalhes --- */
-
-  /* --- Barras de ação e busca --- */
-
   .search-box-estoque {
     width: 100%;
   }
 
-  /* --- Botões e ações de formulário --- */
   .btn-generate,
   .btn-save,
   .btn-primary,
@@ -77,17 +45,10 @@
     width: 100%;
   }
 
-  /* --- Casos específicos --- */
-
   .footer-banner {
     height: 120px;
   }
 }
-
-/* ==========================================================================
-   4. ERGONOMIA TOUCH & DISPOSITIVOS MÓVEIS (Campo/Operação Rural)
-   Alvos de toque >= 44x44px conforme WCAG 2.1 AA, para uso com luvas/sol.
-   ========================================================================== */
 
 @media (max-width: 1024px) {
   button,
@@ -104,25 +65,11 @@
     font-size: 1rem;
   }
 
-  /* Evita zoom acidental por duplo toque em botões e links */
   button,
   a {
     touch-action: manipulation;
   }
 }
-
-/* ==========================================================================
-   5. TABELAS RESPONSIVAS (com indicador de scroll horizontal)
-   Envolva a <table> com <div class="table-responsive-wrapper"> para ativar.
-   ========================================================================== */
-
-/* Sombra suave indicando que há conteúdo além da borda visível */
-
-/* Em desktop normal não há necessidade do indicador de scroll */
-
-/* ==========================================================================
-   6. TELAS ULTRA-ESTREITAS (< 380px)
-   ========================================================================== */
 
 @media (max-width: 380px) {
 
@@ -132,11 +79,6 @@
     justify-content: center;
   }
 }
-
-/* ==========================================================================
-   7. ACESSIBILIDADE DE MOVIMENTO
-   Respeita a preferência do usuário por menos animação.
-   ========================================================================== */
 
 @media (prefers-reduced-motion: reduce) {
   * {

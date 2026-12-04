@@ -1,6 +1,5 @@
 <template>
   <main class="login-scene">
-    <!-- Fundo decorativo: gradiente suave + folhas flutuantes -->
     <div class="scene-backdrop" aria-hidden="true">
       <span
         class="leaf"
@@ -134,7 +133,6 @@ const lembrarUsuario = ref(false)
 
 const USUARIO_SALVO_KEY = 'greenTech_usuario_lembrado'
 
-// Folhas decorativas do fundo: geradas uma vez, com posição e tempo de animação variados
 const leaves = Array.from({ length: 7 }, (_, i) => ({
   id: i,
   top: `${8 + Math.random() * 80}%`,
@@ -216,7 +214,6 @@ async function handleLogin() {
     );
 }
 
-/* --- Fundo: "linhas de plantio" + folhas flutuantes --- */
 .scene-backdrop {
   position: absolute;
   inset: 0;
@@ -260,7 +257,6 @@ async function handleLogin() {
   }
 }
 
-/* --- Cartão de login --- */
 .login-card {
   position: relative;
   z-index: 1;
@@ -329,7 +325,6 @@ async function handleLogin() {
   color: var(--color-text-muted);
 }
 
-/* Tira de funcionalidades: reforça a identidade com as cores da marca */
 .feature-strip {
   list-style: none;
   display: flex;
@@ -386,7 +381,6 @@ async function handleLogin() {
   gap: var(--space-4);
 }
 
-/* Entrada escalonada: cada elemento aparece em sequência ao carregar */
 .field-group {
   opacity: 0;
   transform: translateY(8px);
@@ -416,7 +410,6 @@ async function handleLogin() {
   }
 }
 
-/* Campos em pílula, com preenchimento suave */
 .field {
   position: relative;
   display: flex;
@@ -487,7 +480,6 @@ async function handleLogin() {
   outline-offset: 1px;
 }
 
-/* Lembrar usuário */
 .remember-row {
   display: flex;
   align-items: center;
@@ -506,7 +498,6 @@ async function handleLogin() {
   cursor: pointer;
 }
 
-/* Botão principal, em degradê */
 .btn-login {
   margin-top: var(--space-2);
   padding: 0.85rem;
@@ -560,7 +551,6 @@ async function handleLogin() {
   color: var(--color-text-soft);
 }
 
-/* --- Responsividade --- */
 @media (max-width: 480px) {
   .login-card {
     padding: var(--space-7) var(--space-5) var(--space-6);

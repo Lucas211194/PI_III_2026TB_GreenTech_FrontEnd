@@ -23,7 +23,6 @@
       </div>
     </div>
 
-    <!-- FLAG DESLIGADA: MÓDULO EM STAND-BY -->
     <RecursoIndisponivel
       v-if="!FEATURES.previsaoEstoque"
       icone="query_stats"
@@ -31,19 +30,15 @@
       mensagem="As estimativas preditivas de consumo serão liberadas assim que o back-end disponibilizar a rota /estoque/previsao-prophet/."
     />
 
-    <!-- FLAG LIGADA: OPERAÇÃO REAL -->
     <div v-else class="widget-conteudo">
-      <!-- CARREGANDO -->
       <EstadoCarregamento v-if="carregando" mensagem="Calculando projeções de consumo..." />
 
-      <!-- ERRO -->
       <ErroCarregamento
         v-else-if="erroCarregamento"
         :mensagem="erroCarregamento"
         @tentar-novamente="carregarPrevisoes()"
       />
 
-      <!-- LISTA DE ITENS PREDITOS -->
       <div v-else-if="previsoes.length > 0" class="lista-previsoes">
         <div v-for="item in previsoes" :key="item.id" class="card-item-previsao">
           <div class="item-cabecalho">
@@ -101,7 +96,6 @@
         Ver previsão de todos os insumos &rarr;
       </router-link>
 
-      <!-- VAZIO -->
       <EstadoVazio v-else compacto icone="inventory_2" texto="Nenhum insumo cadastrado para projetar o consumo." />
     </div>
   </div>
@@ -119,9 +113,7 @@ import { formatarData, mensagemDeErro, parseNumero } from '@/services/apiHelpers
 import { FEATURES } from '@/config/features'
 
 const props = defineProps({
-  // Quantos insumos mostrar (os mais críticos primeiro); vazio mostra todos
   limite: { type: Number, default: null },
-  // Versão resumida para o dashboard, com link para a lista completa no Estoque
   compacto: { type: Boolean, default: false },
 })
 
@@ -180,7 +172,6 @@ function classeBarra(percentual) {
 function formatarNumero(valor) {
   return parseNumero(valor).toLocaleString('pt-BR', { maximumFractionDigits: 2 })
 }
-
 
 onMounted(() => {
   carregarPrevisoes()

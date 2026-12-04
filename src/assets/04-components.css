@@ -1,10 +1,6 @@
-/* ==========================================================================
-   GREENTECH ERP - UI KIT GLOBAL
-   ========================================================================== */
 
 @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@600;700&display=swap');
 
-/* --- 1. VARIÁVEIS (CORES E ESPAÇAMENTOS) --- */
 :root {
   --color-primary: #3a5a40;
   --color-primary-dark: #344e41;
@@ -78,7 +74,6 @@
   --danger-text: #d32f2f;
 }
 
-/* --- 2. RESETS BÁSICOS --- */
 *,
 *::before,
 *::after {
@@ -109,15 +104,6 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* --- 3. LAYOUT GERAL E SIDEBAR --- */
-
-/* --- 4. CABEÇALHOS DE TELA --- */
-
-/* --- 5. CARDS GLOBAIS (O fundo de vidro) --- */
-
-/* --- 6. FORMULÁRIOS E INPUTS GLOBAIS --- */
-
-/* --- 7. BOTÕES GLOBAIS --- */
 .btn-save,
 .btn-generate {
   background: var(--primary-green);
@@ -159,13 +145,6 @@ body {
   color: var(--white);
 }
 
-/* --- 8. BADGES GLOBAIS (Status) --- */
-
-/* --- 9. COMPONENTES DA TELA DE LOGIN --- */
-
-/* Cards Informativos (Efeito Vidro / Glassmorphism) */
-
-/* Remove o fundo amarelo padrão do preenchimento automático (autofill) */
 input:-webkit-autofill,
 input:-webkit-autofill:hover,
 input:-webkit-autofill:focus,
@@ -175,9 +154,6 @@ input:-webkit-autofill:active {
   transition: background-color 5000s ease-in-out 0s;
 }
 
-/* Estilo moderno para os campos de texto do login */
-
-/* Botão específico de Login */
 .btn-login {
   width: 100%;
   padding: 14px;
@@ -202,7 +178,6 @@ input:-webkit-autofill:active {
   transform: translateY(0);
 }
 
-/* --- RESPONSIVIDADE MOBILE (Telemóveis e Tablets pequenos) --- */
 @media (max-width: 768px) {
   .sidebar {
     transform: translateX(-100%);

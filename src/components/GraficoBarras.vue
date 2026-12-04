@@ -5,8 +5,6 @@
 </template>
 
 <script setup>
-// Gráfico de barras com o visual padrão do sistema. Cada série: { label, data, cor }
-// rotuloTooltip(ctx, valor) personaliza a linha do tooltip; horizontal deixa os rótulos no eixo vertical
 import { computed } from 'vue'
 import { Bar } from 'vue-chartjs'
 import { BarElement, CategoryScale, Chart, Legend, LinearScale, Tooltip } from 'chart.js'

@@ -10,7 +10,6 @@
       @click.self="fechar"
     >
       <div class="chat-container">
-        <!-- CABEÇALHO -->
         <header class="chat-header">
           <div class="header-info">
             <span class="material-symbols-outlined icone-ia">smart_toy</span>
@@ -31,9 +30,7 @@
           </button>
         </header>
 
-        <!-- CORPO DAS MENSAGENS -->
         <div ref="mensagensContainer" class="chat-mensagens">
-          <!-- AVISO DE STAND-BY SE A FLAG ESTIVER DESLIGADA -->
           <div v-if="!FEATURES.iaChat" class="aviso-standby">
             <RecursoIndisponivel
               icone="smart_toy"
@@ -42,7 +39,6 @@
             />
           </div>
 
-          <!-- MENSAGENS DA CONVERSA -->
           <template v-else>
             <div
               v-for="(msg, index) in historico"
@@ -58,7 +54,6 @@
               </div>
             </div>
 
-            <!-- INDICADOR DE PROCESSAMENTO -->
             <div v-if="carregando" class="mensagem-wrapper msg-ia">
               <div class="bolha-mensagem digitando">
                 <span class="ponto"></span>
@@ -69,7 +64,6 @@
           </template>
         </div>
 
-        <!-- FORMULÁRIO DE ENVIO -->
         <footer class="chat-footer">
           <form class="form-envio" @submit.prevent="enviarMensagem">
             <input

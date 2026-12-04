@@ -90,7 +90,6 @@
 </template>
 
 <script setup>
-// Plantio com prévia: o backend calcula plantas, produção e insumos a cada mudança, sem gravar.
 import { computed, reactive, ref, watch } from 'vue'
 import ModalFormulario from '@/components/ModalFormulario.vue'
 import loteService from '@/services/loteService'
@@ -100,7 +99,6 @@ import { useToastStore } from '@/stores/toast'
 
 const props = defineProps({
   culturas: { type: Array, required: true },
-  // Resposta de /estrutura/capacidade/: estufas com as mesas e a área livre de cada uma
   capacidade: { type: Array, required: true },
   mesaInicial: { type: Number, default: null },
 })
@@ -145,7 +143,6 @@ function textoAproveitamento(e) {
 
 const faltaDe = (insumoId) => previa.value?.faltantes.some((f) => f.insumo_id === insumoId)
 
-// Trocar de mesa sugere a área livre inteira dela
 watch(() => form.mesa_id, (id) => { if (id) form.area_m2 = livreDe(id) })
 
 let espera = null
@@ -161,7 +158,7 @@ watch(form, () => {
     const minha = ++consulta
     try {
       const resultado = await loteService.previa(form)
-      if (minha === consulta) previa.value = resultado // ignora respostas de consultas antigas
+      if (minha === consulta) previa.value = resultado
     } catch (err) {
       if (minha === consulta) previa.value = { insumos: [], faltantes: [], problemas: [mensagemDeErro(err)], pode_plantar: false }
     } finally {

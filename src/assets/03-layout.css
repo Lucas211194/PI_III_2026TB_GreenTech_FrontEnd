@@ -1,4 +1,3 @@
-/* --- CONFIGURAÇÕES GERAIS E FONTES --- */
 @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@600;700&display=swap');
 
 * {
@@ -8,7 +7,6 @@
   font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
 }
 
-/* --- SIDEBAR --- */
 .sidebar {
   position: fixed;
   top: 0;
@@ -28,22 +26,16 @@
   width: 260px;
 }
 
-/* --- CONTEÚDO PRINCIPAL --- */
-
 .sidebar:hover ~ .main-content,
 .sidebar.aberta ~ .main-content {
   margin-left: 260px;
 }
 
-
-/* Remove setinhas de número */
 input::-webkit-outer-spin-button,
 input::-webkit-inner-spin-button {
   -webkit-appearance: none;
   margin: 0;
 }
-
-/* Botão Registrar */
 
 .btn-generate {
   background: var(--primary-green);
@@ -67,7 +59,6 @@ input::-webkit-inner-spin-button {
   box-shadow: 0 12px 25px rgba(58, 90, 64, 0.3);
 }
 
-/* --- RODAPÉ BANNER SLIM --- */
 .dash-footer {
   margin-top: auto;
   width: 100%;
@@ -85,13 +76,6 @@ input::-webkit-inner-spin-button {
   -webkit-mask-image: linear-gradient(to top, black 70%, transparent 100%);
 }
 
-/* Responsividade Base */
-
-/* ====================================================================== */
-/* --- ESTOQUE DE SEMENTES E WIDGETS (NOVAS REGRAS) --- */
-/* ====================================================================== */
-
-/* Widget: Clima e Hora */
 .weather-info {
   display: flex;
   align-items: center;
@@ -106,9 +90,6 @@ input::-webkit-inner-spin-button {
   font-size: 1.8rem;
 }
 
-/* Container e Barra de Ações (Estoque) */
-
-/* Caixa de Busca */
 .search-box-estoque {
   display: flex;
   align-items: center;
@@ -136,19 +117,6 @@ input::-webkit-inner-spin-button {
   font-size: 0.95rem;
 }
 
-/* Layout Split: Esquerda (Lista) / Direita (Detalhes) */
-
-/* Coluna da Esquerda: Lista */
-
-/* Mini Cards na Lista */
-
-/* Coluna da Direita: Painel Principal */
-
-/* Informações do Lote (Grid) */
-
-/* Formulário de Inclusão */
-
-/* Botões Complementares */
 .btn-save {
   background: var(--primary-green);
   border: none;
@@ -167,15 +135,6 @@ input::-webkit-inner-spin-button {
   transform: translateY(-2px);
 }
 
-/* Badges */
-
-/* Responsividade Tela Estoque */
-
-/* ====================================================================== */
-/* --- MÓDULOS UNIFICADOS: SENSORES, IRRIGAÇÃO, ESTUFAS, LOTES, PERFIL E CONFIG --- */
-/* ====================================================================== */
-
-/* --- Componentes Globais Compartilhados --- */
 .toggle-switch {
   position: relative;
   display: inline-block;
@@ -216,7 +175,6 @@ input::-webkit-inner-spin-button {
   transform: translateX(24px);
 }
 
-/* --- MÓDULO: Sensores IoT --- */
 .status-pill {
   display: flex;
   align-items: center;
@@ -286,7 +244,6 @@ input::-webkit-inner-spin-button {
   padding: 0 40px 40px;
 }
 
-/* --- MÓDULO: Irrigação --- */
 .kpi-icon {
   font-size: 2.5rem;
   color: var(--primary-green);
@@ -307,7 +264,6 @@ input::-webkit-inner-spin-button {
   transition: width 0.5s;
 }
 
-/* --- MÓDULO: Estufas e Mesas --- */
 .resumo-card {
   background: var(--glass-bg);
   padding: 15px;
@@ -331,7 +287,6 @@ input::-webkit-inner-spin-button {
   color: var(--primary-dark);
 }
 
-/* --- MÓDULO: Lotes e IDs --- */
 .filtro-btn {
   background: var(--glass-bg);
   border: 1px solid var(--glass-border);
@@ -367,9 +322,6 @@ input::-webkit-inner-spin-button {
   color: white;
 }
 
-/* --- MÓDULO: Perfil --- */
-
-/* --- MÓDULO: Configurações --- */
 .config-layout {
   display: grid;
   grid-template-columns: 250px 1fr;
@@ -532,17 +484,9 @@ input::-webkit-inner-spin-button {
   color: var(--primary-dark);
 }
 
-/* --- Responsividade Módulos --- */
 @media (max-width: 992px) {
   .config-layout {
     grid-template-columns: 1fr;
   }
 }
 
-/* --- RESPONSIVIDADE MOBILE (Telemóveis e Tablets pequenos) --- */
-
-/* ====================================================================== */
-/* --- LAYOUT DA TELA DE LOGIN (NOVO) --- */
-/* ====================================================================== */
-
-/* Ajuste para mobile na tela de login */

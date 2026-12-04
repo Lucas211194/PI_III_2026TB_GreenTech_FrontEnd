@@ -7,7 +7,6 @@
 </template>
 
 <script setup>
-// Carregamento da página inteira (cartão centralizado) ou, com compacto, dentro de um painel
 defineProps({
   mensagem: { type: String, default: 'Carregando...' },
   compacto: { type: Boolean, default: false },

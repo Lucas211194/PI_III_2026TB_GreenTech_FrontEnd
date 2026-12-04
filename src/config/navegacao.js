@@ -1,5 +1,3 @@
-// Menu na ordem do ciclo: estruturar e cadastrar → cultivar e colher → estocar e vender → acompanhar → gerir.
-// `pendencia` liga o item ao contador de tarefas (composables/usePendencias.js).
 export const SECOES_MENU = [
   {
     titulo: null,

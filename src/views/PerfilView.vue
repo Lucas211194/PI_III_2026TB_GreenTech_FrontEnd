@@ -2,10 +2,8 @@
   <PageLayout title="Meu Perfil" subtitle="Gerenciamento de informações da conta e credenciais de acesso">
   <div class="perfil-view">
     <div class="perfil-container">
-      <!-- CARREGANDO -->
       <EstadoCarregamento v-if="carregando" mensagem="Carregando dados do perfil..." />
 
-      <!-- ERRO -->
       <ErroCarregamento
         v-else-if="erroCarregamento"
         :mensagem="erroCarregamento"
@@ -13,7 +11,6 @@
       />
 
       <div v-else class="perfil-grid">
-        <!-- CARD RESUMO E PAPEL -->
         <div class="card-resumo">
           <div class="avatar-circulo">
             {{ iniciaisNome }}
@@ -41,7 +38,6 @@
           </button>
         </div>
 
-        <!-- FORMULÁRIO DE DADOS PESSOAIS -->
         <div class="card-detalhes">
           <div class="detalhes-header">
             <div>
@@ -61,7 +57,6 @@
           <form @submit.prevent="salvarDadosPessoais">
             <div class="form-grid">
 
-              <!-- USUÁRIO / USERNAME (APENAS LEITURA) -->
               <div class="form-group col-span-2">
                 <label>Nome de Usuário (Login)</label>
                 <input
@@ -72,7 +67,6 @@
                 />
               </div>
 
-              <!-- NOME COMPLETO (EDITÁVEL) -->
               <div class="form-group col-span-2">
                 <label for="perf-nome">Nome Completo *</label>
                 <input
@@ -84,7 +78,6 @@
                 />
               </div>
 
-              <!-- CPF (EDITÁVEL) -->
               <div class="form-group">
                 <label for="perf-cpf">CPF</label>
                 <input
@@ -96,7 +89,6 @@
                 />
               </div>
 
-              <!-- TELEFONE (EDITÁVEL) -->
               <div class="form-group">
                 <label for="perf-telefone">Telefone</label>
                 <input
@@ -109,7 +101,6 @@
               </div>
             </div>
 
-            <!-- AÇÕES DE SALVAMENTO -->
             <div v-if="modoEdicao" class="acoes-edicao">
               <button
                 type="button"
@@ -132,7 +123,6 @@
       </div>
     </div>
 
-    <!-- MODAL DE ALTERAÇÃO DE SENHA -->
     <ModalFormulario v-if="modalSenhaAberto" titulo="Alterar Minha Senha" estreito @fechar="modalSenhaAberto = false">
 
       <form @submit.prevent="submeterAlteracaoSenha">
@@ -290,7 +280,6 @@ async function salvarDadosPessoais() {
       ...dadosAtualizados,
     }
 
-    // Mantém o authStore sincronizado
     if (authStore.usuario) {
       authStore.usuario.nome_completo = perfil.value.nome_completo
     }

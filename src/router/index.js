@@ -49,7 +49,6 @@ const routes = [
     meta: { requiresAuth: true, menu: '/producao' }
   },
   {
-    // Antiga tela de lotes: virou Produção
     path: '/lotes',
     redirect: (to) => ({ path: '/producao', query: to.query })
   },
@@ -76,7 +75,6 @@ const routes = [
     name: 'estoque',
     component: EstoqueView,
     meta: { requiresAuth: true },
-    // O produto colhido saiu do Estoque e virou a página Produto e vendas
     beforeEnter: (to) => (to.query.aba === 'produto' ? { path: '/vendas' } : true)
   },
   {
@@ -86,7 +84,6 @@ const routes = [
     meta: { requiresAuth: true }
   },
   {
-    // Importar NF virou janela: o link antigo abre o Estoque com ela aberta
     path: '/ocr-notas',
     redirect: { path: '/estoque', query: { importar: '1' } }
   },
@@ -97,7 +94,6 @@ const routes = [
     meta: { requiresAuth: true }
   },
   {
-    // Corrigido: Rota única e com autorização consolidada
     path: '/historico',
     name: 'historico',
     component: HistoricoView,
@@ -122,7 +118,6 @@ const routes = [
     meta: { requiresAuth: true }
   },
   {
-    // Caminho inexistente volta para a raiz (login); se já estiver logado, o guard leva ao dashboard
     path: '/:pathMatch(.*)*',
     redirect: '/'
   }

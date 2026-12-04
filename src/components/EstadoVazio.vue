@@ -8,7 +8,6 @@
 </template>
 
 <script setup>
-// Lista vazia: cartão com ícone, título e ação (slot) ou, com compacto, só o texto dentro de um painel
 defineProps({
   icone: { type: String, default: '' },
   titulo: { type: String, default: '' },

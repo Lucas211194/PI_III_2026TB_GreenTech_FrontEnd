@@ -20,7 +20,6 @@ defineProps({
   height: 26px;
 }
 
-/* Substituto acessível para display: none e opacity: 0 */
 .sr-only {
   position: absolute;
   width: 1px;
@@ -63,7 +62,6 @@ defineProps({
   transform: translateX(24px);
 }
 
-/* Foco visível via teclado */
 .toggle-switch input:focus-visible + .toggle-slider {
   outline: 2px solid var(--primary-green, #3a5a40);
   outline-offset: 2px;

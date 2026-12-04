@@ -31,7 +31,6 @@
 </template>
 
 <script setup>
-// Visão mensal das colheitas previstas; clicar num lote abre o histórico dele
 import { computed, ref } from 'vue'
 import { categoriaDe } from '@/config/culturas'
 
@@ -55,7 +54,6 @@ const lotesPorDia = computed(() => {
   return mapa
 })
 
-// Semanas completas (domingo a sábado) que cobrem o mês
 const celulas = computed(() => {
   const inicio = new Date(referencia.value)
   inicio.setDate(1 - inicio.getDay())

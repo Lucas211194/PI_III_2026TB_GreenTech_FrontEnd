@@ -1,10 +1,6 @@
 import { computed, ref } from 'vue'
 import { configuracaoService } from '@/services/configuracaoService'
 
-/**
- * Cidade da propriedade, compartilhada entre as telas: carrega uma vez e, quando alguém salva em
- * Configurações, o clima do painel e os avisos das outras telas atualizam na hora.
- */
 const estado = ref({ configurada: false, pode_editar: false, localizacao: null })
 const carregado = ref(false)
 const carregando = ref(false)
@@ -22,7 +18,6 @@ async function carregar(forcar = false) {
       return dados
     })
     .catch((err) => {
-      // Sem resposta do servidor não dá para afirmar que falta configurar: não mostra o aviso
       console.error('Erro ao carregar a localização da propriedade:', err)
       return estado.value
     })
@@ -49,7 +44,6 @@ export function useLocalizacao() {
     localizacao: computed(() => estado.value.localizacao),
     configurada: computed(() => estado.value.configurada),
     podeEditar: computed(() => estado.value.pode_editar),
-    // Só verdadeiro depois de o servidor confirmar que não há cidade
     faltaConfigurar: computed(() => carregado.value && !estado.value.configurada),
     carregado,
     carregando,

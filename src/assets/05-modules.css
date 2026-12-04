@@ -1,9 +1,4 @@
-/* ==========================================================================
-   GreenTech — Layout compartilhado para todas as views internas
-   Importe com: @import '@/assets/page-layout.css';
-   ========================================================================== */
 
-/* ── Wrapper principal ── */
 .main-content {
   margin-right: 15px;
   padding: 40px 0 0 0;
@@ -16,7 +11,6 @@
   transition: margin-left 0.4s ease;
 }
 
-/* ── Cabeçalho de página ── */
 .dash-header {
   margin-top: 20px;
   margin-bottom: 20px;
@@ -37,16 +31,6 @@
 .dash-header p {
   margin-bottom: 20px; color: #666; font-size: 0.92rem; }
 
-/* ── Corpo da página ── */
-
-/* ── Barra de ações ── */
-
-/* ── Split view ── */
-
-/* ── Coluna de lista ── */
-
-/* ── Painel de detalhe ── */
-
 .panel-header {
   display: flex;
   align-items: center;
@@ -64,9 +48,6 @@
   gap: 8px;
 }
 
-/* ── Info grid ── */
-
-/* ── Formulários (modais e telas) ── */
 .form-group {
   display: flex;
   flex-direction: column;
@@ -112,7 +93,6 @@
   .form-row { grid-template-columns: 1fr; }
 }
 
-/* ── Buttons ── */
 .btn-primary {
   background: var(--primary-green);
   color: #fff; border: none;
@@ -153,7 +133,6 @@
 }
 .btn-danger:hover { background: #d32f2f; color: #fff; }
 
-/* ── Badges ── */
 .badge {
   padding: 4px 11px;
   border-radius: 20px;
@@ -170,7 +149,6 @@
   background-color: var(--danger-bg); background: rgba(211,47,47,.12);  color: #d32f2f; }
 .badge-neutro { background: rgba(0,0,0,.06); color: var(--color-text-muted); }
 
-/* ── Utilitários compartilhados pelas telas ── */
 .spinner {
   width: 36px;
   height: 36px;
@@ -179,7 +157,6 @@
   border-radius: 50%;
   animation: spin 1s linear infinite;
 }
-/* Herda a cor do texto: branco dentro de botão, neutro dentro de painel */
 .spinner-sm {
   display: inline-block;
   width: 16px;
@@ -194,7 +171,6 @@
 .font-mono { font-family: monospace; }
 .font-destaque { font-weight: 600; }
 
-/* Botão só com ícone (editar/excluir); vem depois de .btn-danger para não virar pílula vermelha */
 .btn-icon {
   display: flex;
   align-items: center;
@@ -211,7 +187,6 @@
 .btn-icon.btn-alerta { color: var(--color-warning); }
 .btn-icon.btn-alerta:hover { background: rgba(188, 108, 37, 0.08); }
 
-/* Abas (páginas e formulários em abas) */
 .tabs-nav {
   display: flex;
   gap: 0.5rem;
@@ -246,7 +221,6 @@
   font-weight: 600;
 }
 
-/* Tabelas de listagem (cartão com rolagem horizontal no celular) */
 .tabela-card {
   background: var(--color-surface);
   border: 1px solid var(--color-border);
@@ -280,6 +254,5 @@
 .tabela-padrao tbody tr:last-child td { border-bottom: none; }
 .tabela-padrao tbody tr:hover td { background: rgba(0, 0, 0, 0.015); }
 
-/* Rádio e checkbox na cor do tema */
 input[type="checkbox"],
 input[type="radio"] { accent-color: var(--primary-green); }

@@ -43,7 +43,6 @@
 </template>
 
 <script setup>
-// Menu na ordem do ciclo de produção (config/navegacao.js), com contadores do que espera alguém
 import { computed, onMounted, onUnmounted, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { SECOES_MENU } from '@/config/navegacao'
@@ -70,7 +69,6 @@ const TEXTOS = {
   colheitas: ['lote para colher', 'lotes para colher'],
   alertas: ['alerta ativo', 'alertas ativos'],
 }
-// Ativo também nas telas de dentro (ex.: /producao/lote/12 acende Produção)
 const ativo = (item) => route.path === item.rota || route.path.startsWith(`${item.rota}/`) || route.meta.menu === item.rota
 const contador = (item) => (item.pendencia ? pendencias[item.pendencia].total : 0)
 const urgente = (item) => Boolean(item.pendencia && pendencias[item.pendencia].urgente)
@@ -81,7 +79,6 @@ function tituloDo(item) {
   return `${item.nome}: ${total} ${total === 1 ? um : varios}`
 }
 
-// Contadores: ao abrir, a cada troca de tela e a cada minuto
 let relogio = null
 onMounted(() => {
   atualizar()
@@ -90,7 +87,6 @@ onMounted(() => {
 onUnmounted(() => clearInterval(relogio))
 watch(() => route.path, () => atualizar())
 
-// Fecha o menu mobile ao navegar (clique em qualquer link do nav)
 function handleNavClick(event) {
   if (event.target.closest('a')) close()
 }
@@ -103,13 +99,12 @@ async function handleLogout() {
 
 <style scoped>
 .sidebar {
-  /* Recolhida por padrão (só ícones); expande no hover. Mesmos tokens do layout global. */
   position: fixed;
   top: 0;
   left: 0;
   height: 100vh;
   width: var(--sidebar-collapsed-width, 85px);
-  padding: 0; /* anula o padding do .sidebar global (03-layout.css) */
+  padding: 0;
   background-color: var(--color-surface, #ffffff);
   border-right: 1px solid var(--color-border, #e2e8f0);
   display: flex;
@@ -129,7 +124,6 @@ async function handleLogout() {
   box-shadow: 4px 0 20px rgba(0, 0, 0, 0.08);
 }
 
-/* Textos só aparecem com a sidebar expandida */
 .brand-text,
 .nav-label {
   white-space: nowrap;
@@ -150,7 +144,7 @@ async function handleLogout() {
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  padding: 1.5rem 26px; /* ícone centralizado na sidebar recolhida (85px) */
+  padding: 1.5rem 26px;
   border-bottom: 1px solid var(--color-border, #e2e8f0);
   white-space: nowrap;
 }
@@ -168,7 +162,6 @@ async function handleLogout() {
   letter-spacing: -0.025em;
 }
 
-/* Fixa aberta: ocupa o espaço dela (o conteúdo anda para o lado), sem sombra de gaveta */
 .sidebar.aberta {
   box-shadow: none;
 }
@@ -227,7 +220,6 @@ async function handleLogout() {
   gap: 0.15rem;
 }
 
-/* Título da seção: aparece com a sidebar aberta; recolhida, vira uma linha divisória */
 .nav-titulo {
   position: relative;
   height: 1.1rem;
@@ -269,7 +261,6 @@ async function handleLogout() {
   flex-shrink: 0;
 }
 
-/* Recolhida: um ponto sobre o ícone; aberta: o número ao lado do nome */
 .ponto {
   position: absolute;
   top: -2px;
@@ -321,7 +312,7 @@ async function handleLogout() {
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  padding: 0.65rem 19px; /* 12px do nav + 19px = ícone centralizado em 85px */
+  padding: 0.65rem 19px;
   white-space: nowrap;
   border-radius: var(--radius-md, 8px);
   color: var(--color-text-muted, #64748b);
@@ -381,7 +372,6 @@ async function handleLogout() {
   background-color: rgba(239, 68, 68, 0.08);
 }
 
-/* --- MOBILE: sidebar vira gaveta, aberta pelo MobileMenuButton --- */
 @media (max-width: 768px) {
   .btn-recolher {
     display: none;

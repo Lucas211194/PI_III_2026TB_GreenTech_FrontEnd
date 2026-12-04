@@ -1,4 +1,3 @@
-// Categorias de Cultura.categoria no backend: cor e ícone (Material Symbols) usados em chips, cards e gráficos
 export const CATEGORIAS = {
   folhosa: { nome: 'Folhosa', cor: '#588157', icone: 'eco' },
   frutifera: { nome: 'Frutífera', cor: '#bc4749', icone: 'nutrition' },
@@ -13,13 +12,11 @@ export function categoriaDe(codigo) {
   return CATEGORIAS[codigo] || CATEGORIAS.outra
 }
 
-// Unidade de venda da cultura (unidade_base / unidade_producao no backend)
 const UNIDADES = { KG: 'kg', UN: 'un' }
 export function rotuloUnidade(codigo) {
   return UNIDADES[codigo] || codigo || ''
 }
 
-// Status do lote de produção: rótulo curto e classe de badge
 export const STATUS_LOTE = {
   AT: { nome: 'Em cultivo', classe: 'badge-good' },
   PR: { nome: 'Pronto para colher', classe: 'badge-low' },
@@ -27,7 +24,6 @@ export const STATUS_LOTE = {
   PE: { nome: 'Perdido', classe: 'badge-out' },
 }
 
-// Motivos de perda no cultivo (PerdaProducao.Motivo no backend)
 export const MOTIVOS_PERDA = [
   { valor: 'PRAGA', nome: 'Praga', icone: 'pest_control' },
   { valor: 'DOENCA', nome: 'Doença', icone: 'coronavirus' },
@@ -37,7 +33,6 @@ export const MOTIVOS_PERDA = [
   { valor: 'OUTRO', nome: 'Outro', icone: 'more_horiz' },
 ]
 
-// Status da ordem de colheita
 export const STATUS_ORDEM = {
   PENDENTE: { nome: 'Pendente', classe: 'badge-low' },
   REALIZADA: { nome: 'Realizada', classe: 'badge-good' },

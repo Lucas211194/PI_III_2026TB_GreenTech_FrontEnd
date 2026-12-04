@@ -3,7 +3,6 @@
     <EstadoCarregamento v-if="carregando && !dados" compacto mensagem="Carregando o manejo do lote..." />
 
     <template v-else-if="dados">
-      <!-- SUGERIDOS PELA FICHA -->
       <section class="bloco">
         <h4><span class="material-symbols-outlined">event_available</span>Sugeridos pela ficha técnica</h4>
         <p class="dica">O sistema não aplica nada sozinho: confirme com a quantidade que foi usada de verdade, ou pule dizendo por quê.</p>
@@ -44,7 +43,6 @@
         </ul>
       </section>
 
-      <!-- OUTRA APLICAÇÃO -->
       <section class="bloco">
         <h4><span class="material-symbols-outlined">science</span>Registrar outra aplicação</h4>
         <form class="avulsa" @submit.prevent="registrarAvulsa">
@@ -97,7 +95,6 @@
         </form>
       </section>
 
-      <!-- PRÓXIMOS E HISTÓRICO -->
       <section class="bloco duas-colunas">
         <div>
           <h4><span class="material-symbols-outlined">calendar_month</span>Próximos 14 dias</h4>
@@ -127,8 +124,6 @@
 </template>
 
 <script setup>
-// Manejo do lote: o sistema sugere pela ficha e o operador confirma o que aplicou (mistura ou produto
-// individual). Só a confirmação baixa o estoque; mistura baixa cada componente pela receita.
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import EstadoCarregamento from '@/components/EstadoCarregamento.vue'
 import EstadoVazio from '@/components/EstadoVazio.vue'
@@ -140,7 +135,6 @@ import { useToastStore } from '@/stores/toast'
 
 const props = defineProps({
   lote: { type: Object, required: true },
-  // Ficha da cultura do lote (com insumos_padrao), para listar primeiro os produtos dela
   cultura: { type: Object, default: null },
 })
 const emit = defineEmits(['fechar', 'alterado'])
@@ -159,14 +153,12 @@ const avulsa = reactive({ insumo: null, quantidade: null, aplicado_em: hoje, obs
 const previa = ref(null)
 
 const chave = (p) => `${p.item_padrao}-${p.data_prevista}`
-// Doses de adubo são pequenas (0,032 kg): até 3 casas
 const qtd = (valor) => parseNumero(valor).toLocaleString('pt-BR', { maximumFractionDigits: 3 })
 
 const idsDaFicha = computed(() => new Set((props.cultura?.insumos_padrao || [])
   .filter((i) => i.fase === 'MANUTENCAO').map((i) => i.insumo)))
 const daFicha = computed(() => insumos.value.filter((i) => idsDaFicha.value.has(i.id)))
 const misturas = computed(() => insumos.value.filter((i) => i.tipo === 'MI' && !idsDaFicha.value.has(i.id)))
-// Mudas não são aplicadas no manejo
 const individuais = computed(() => insumos.value.filter((i) => i.tipo !== 'MI' && i.tipo !== 'MU' && !idsDaFicha.value.has(i.id)))
 const insumoAvulsa = computed(() => insumos.value.find((i) => i.id === avulsa.insumo) || null)
 
@@ -217,7 +209,6 @@ async function registrarAvulsa() {
   if (ok) Object.assign(avulsa, { insumo: null, quantidade: null, observacao: '' })
 }
 
-// Prévia da baixa de cada componente enquanto a pessoa digita
 let espera = null
 watch(() => [avulsa.insumo, avulsa.quantidade], ([insumo, quantidade]) => {
   clearTimeout(espera)

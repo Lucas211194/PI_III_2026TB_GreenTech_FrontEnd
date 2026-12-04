@@ -1,5 +1,4 @@
 <template>
-  <!-- Consulta: o cliente quer X para tal dia -->
   <article class="painel consulta">
     <header class="painel-topo">
       <h3><span class="material-symbols-outlined">shopping_cart_checkout</span>Consultar disponibilidade</h3>
@@ -76,8 +75,6 @@
 </template>
 
 <script setup>
-// "O cliente quer X para tal dia": estoque do produto colhido + colheita prevista até a data, no cenário
-// esperado e no pessimista (previsão de safra). Usada em Produto e vendas.
 import { computed, reactive, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import loteService from '@/services/loteService'
@@ -132,7 +129,6 @@ const textoVeredito = computed(() => {
   }
 })
 
-// Barra do pedido: a escala vai até o maior entre o pedido e o disponível
 const escala = computed(() => {
   const r = resposta.value
   return Math.max(r.quantidade_base, r.disponivel_esperado, 1e-9) * 1.05

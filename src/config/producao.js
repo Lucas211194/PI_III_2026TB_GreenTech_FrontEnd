@@ -1,4 +1,3 @@
-// Monta o "alvo" do ColheitaModal a partir do lote (tela de Produção) ou da ordem (tela de Colheitas)
 
 const embalagensDa = (cultura) => (cultura?.unidades_venda || [])
 
@@ -18,7 +17,6 @@ export function alvoDeOrdem(ordem, cultura) {
   }
 }
 
-/** ordem: a ordem pendente do lote, se houver (para trazer o que já foi colhido) */
 export function alvoDeLote(lote, cultura, ordem = null) {
   if (ordem) return alvoDeOrdem(ordem, cultura)
   return {

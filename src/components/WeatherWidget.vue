@@ -2,7 +2,6 @@
   <div class="weather-widget">
     <div v-if="!carregado || carregando" class="loading">Buscando clima...</div>
 
-    <!-- Sem cidade configurada: o clima é o da propriedade, não o de onde o usuário está -->
     <component
       :is="podeEditar ? 'router-link' : 'div'"
       v-else-if="!localizacao"
@@ -60,14 +59,14 @@ const interpretarClima = (codigo) => {
 const condicaoAtual = computed(() => interpretarClima(codigoClima.value).texto);
 const iconeClima = computed(() => interpretarClima(codigoClima.value).icone);
 
-const TEMPO_EXPIRACAO_MS = 60 * 60 * 1000; // 1 hora
+const TEMPO_EXPIRACAO_MS = 60 * 60 * 1000;
 
 function lerCache(chave) {
   try {
     const salvo = JSON.parse(localStorage.getItem(chave) || 'null');
     if (salvo && Date.now() - salvo.hora < TEMPO_EXPIRACAO_MS) return salvo.dados;
   } catch {
-    // cache ilegível ou armazenamento bloqueado: busca de novo
+    return null;
   }
   return null;
 }
@@ -76,13 +75,12 @@ function gravarCache(chave, dados) {
   try {
     localStorage.setItem(chave, JSON.stringify({ hora: Date.now(), dados }));
   } catch {
-    // sem armazenamento local, só não guarda
+    return;
   }
 }
 
 const buscarClima = async (local) => {
   const { latitude: lat, longitude: lon } = local;
-  // O cache é por coordenada: trocar a cidade em Configurações não mostra o clima da anterior
   const chave = `greenTech_clima_${lat}_${lon}`;
   carregando.value = true;
 

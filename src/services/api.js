@@ -10,14 +10,12 @@ const apiClient = axios.create({
   },
 })
 
-// Interceptor para adicionar token JWT nas requisições
 apiClient.interceptors.request.use(
   (config) => {
     const token = localStorage.getItem('access_token')
     if (token) {
       config.headers.Authorization = `Bearer ${token}`
     }
-    // Deixar o Axios gerenciar o Content-Type para FormData (com boundary correto)
     if (config.data instanceof FormData) {
       delete config.headers['Content-Type']
     }
@@ -26,7 +24,6 @@ apiClient.interceptors.request.use(
   (error) => Promise.reject(error),
 )
 
-// Interceptor para renovar token quando expirar (401)
 let isRefreshing = false
 let failedQueue = []
 
@@ -70,7 +67,6 @@ apiClient.interceptors.response.use(
         localStorage.removeItem('access_token')
         localStorage.removeItem('refresh_token')
         localStorage.removeItem('usuario')
-        // B03: A rota raiz / é a tela de login
         if (window.location.pathname !== '/') {
           window.location.href = '/'
         }
@@ -91,12 +87,10 @@ apiClient.interceptors.response.use(
         processQueue(null, access)
         return apiClient(originalRequest)
       } catch (refreshError) {
-        // B04: Rejeita todas as requisições que aguardavam na fila
         processQueue(refreshError, null)
         localStorage.removeItem('access_token')
         localStorage.removeItem('refresh_token')
         localStorage.removeItem('usuario')
-        // B03: Redireciona para / (rota de login real)
         if (window.location.pathname !== '/') {
           window.location.href = '/'
         }

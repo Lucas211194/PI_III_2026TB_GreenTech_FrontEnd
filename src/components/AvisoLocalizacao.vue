@@ -3,7 +3,6 @@ import { onMounted } from 'vue'
 import { useLocalizacao } from '@/composables/useLocalizacao'
 
 defineProps({
-  // O que deixa de funcionar sem a cidade, na tela onde o aviso aparece
   motivo: {
     type: String,
     default: 'a previsão do tempo',
