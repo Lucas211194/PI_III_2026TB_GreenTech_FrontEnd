@@ -188,7 +188,7 @@ const abas = [
 ];
 
 const infosSistema = [
-  { label: 'Versão da Aplicação', value: '1.1.0' },
+  { label: 'Versão da Aplicação', value: '1.2.0' },
   { label: 'Stack Frontend', value: 'Vue.js' },
   { label: 'Licença de Uso', value: 'Projeto Acadêmico (FHO)' },
   { label: 'Suporte Técnico', value: 'Acesse o GitHub' }
