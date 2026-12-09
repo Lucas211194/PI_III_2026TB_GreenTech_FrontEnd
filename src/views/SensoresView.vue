@@ -1,29 +1,13 @@
 <template>
-  <PageLayout title="Monitoramento de Sensores" subtitle="Leituras climáticas registradas nas mesas de cultivo">
-  <template #header-actions>
-    <BotaoExportarCsv nome="sensores" :secoes="secoesDoCsv" :disabled="!leiturasFiltradas.length" />
-  </template>
-  <div class="sensores-view">
-    <div class="sensores-container">
-      <div class="toolbar-sensores">
-        <div class="filtros-wrapper">
-          <div class="filtro-item">
-            <label for="filtro-estufa">Filtrar por Estufa:</label>
-            <select id="filtro-estufa" v-model="filtroEstufaId" class="select-filtro">
-              <option value="">Todas as estufas</option>
-              <option v-for="estufa in estufas" :key="estufa.id" :value="estufa.id">
-                {{ estufa.nome_setor }}
-              </option>
-            </select>
-          </div>
-        </div>
+  <PageLayout title="Monitoramento de Sensores" subtitle="Clima e solo de cada mesa, comparados com a faixa ideal da cultura">
+    <template #header-actions>
+      <BotaoExportarCsv nome="sensores" :secoes="secoesDoCsv" :disabled="!leiturasFiltradas.length" />
+      <button class="btn-outline btn-com-icone" :disabled="carregando" @click="carregarDados">
+        <span class="material-symbols-outlined" :class="{ 'anim-spin': carregando }">refresh</span>Atualizar
+      </button>
+    </template>
 
-        <button class="btn-atualizar" :disabled="carregando" @click="carregarDados">
-          <span class="material-symbols-outlined" :class="{ 'anim-spin': carregando }">refresh</span>
-          Atualizar Dados
-        </button>
-      </div>
-
+    <div class="sensores">
       <EstadoCarregamento v-if="carregando && leiturasClima.length === 0" mensagem="Carregando dados dos sensores climáticos..." />
 
       <ErroCarregamento
@@ -32,69 +16,101 @@
         @tentar-novamente="carregarDados"
       />
 
-      <div v-else>
-        <div class="kpis-grid">
-          <div class="kpi-card">
-            <div class="kpi-icon temp">
-              <span class="material-symbols-outlined">thermostat</span>
-            </div>
-            <div class="kpi-info">
-              <span class="kpi-label">Temperatura Média</span>
-              <strong class="kpi-valor">
-                {{ mediasCalculadas.temperatura !== null ? `${mediasCalculadas.temperatura}°C` : '--' }}
-              </strong>
-              <span class="kpi-sub">Última leitura de {{ ultimasPorMesa.length }} mesa(s)</span>
+      <template v-else>
+        <section class="visao-geral">
+          <div class="bloco">
+            <span class="rotulo"><span class="material-symbols-outlined">monitor_heart</span>Situação das mesas</span>
+            <div class="contagem">
+              <span class="contador normal"><strong>{{ contagem.normal }}</strong>Normal</span>
+              <span class="contador atencao"><strong>{{ contagem.atencao }}</strong>Atenção</span>
+              <span class="contador critico"><strong>{{ contagem.critico }}</strong>Crítico</span>
             </div>
           </div>
 
-          <div class="kpi-card">
-            <div class="kpi-icon umid">
-              <span class="material-symbols-outlined">humidity_percentage</span>
+          <div class="bloco">
+            <span class="rotulo"><span class="material-symbols-outlined">schedule</span>Última leitura</span>
+            <strong class="numero">{{ leiturasFiltradas.length ? tempoRelativo(leiturasFiltradas[0].data_registro) : '—' }}</strong>
+            <small>{{ leiturasFiltradas.length ? formatarDataHora(leiturasFiltradas[0].data_registro) : 'Nenhuma leitura registrada' }}</small>
+          </div>
+
+          <div class="bloco">
+            <span class="rotulo"><span class="material-symbols-outlined">sensors</span>Mesas com sensor</span>
+            <strong class="numero">{{ ultimasPorMesa.length }} <small>de {{ mesasDoFiltro.length }}</small></strong>
+            <small>{{ ultimasPorMesa.some((l) => l.simulado) ? 'Leituras vindas do simulador' : 'Leituras dos sensores das mesas' }}</small>
+          </div>
+
+          <div class="bloco">
+            <label class="rotulo" for="filtro-estufa"><span class="material-symbols-outlined">warehouse</span>Estufa</label>
+            <select id="filtro-estufa" v-model="filtroEstufaId" class="select-filtro">
+              <option value="">Todas as estufas</option>
+              <option v-for="estufa in estufas" :key="estufa.id" :value="estufa.id">{{ estufa.nome_setor }}</option>
+            </select>
+          </div>
+        </section>
+
+        <EstadoVazio v-if="!ultimasPorMesa.length" icone="sensors" texto="Nenhuma leitura de sensor para esta estufa." />
+
+        <section v-for="grupo in porEstufa" :key="grupo.estufa" class="estufa">
+          <h3><span class="material-symbols-outlined">warehouse</span>{{ grupo.estufa }}</h3>
+          <div class="grade-mesas">
+            <CartaoMesaSensor
+              v-for="leitura in grupo.leituras"
+              :key="leitura.mesa_id"
+              :mesa="obterIdentificacaoMesa(leitura.mesa_id).replace(/^Mesa\s*/, '')"
+              :leitura="leitura"
+              :historico="historicoPorMesa.get(leitura.mesa_id) || []"
+            />
+          </div>
+        </section>
+
+        <section v-if="ultimasPorMesa.length" class="painel">
+          <header class="painel-topo">
+            <h3><span class="material-symbols-outlined">show_chart</span>Tendência</h3>
+            <div class="controles">
+              <div class="seletor" role="group" aria-label="Parâmetro do gráfico">
+                <button v-for="(p, chave) in PARAMETROS" :key="chave" type="button" :class="{ ativo: parametro === chave }"
+                        @click="parametro = chave">{{ p.nome }}</button>
+              </div>
+              <div class="seletor" role="group" aria-label="Período do gráfico">
+                <button v-for="(p, chave) in PERIODOS" :key="chave" type="button" :class="{ ativo: periodo === chave }"
+                        @click="periodo = chave">{{ p.nome }}</button>
+              </div>
+              <select v-model="mesaTendencia" class="select-filtro" aria-label="Mesa do gráfico">
+                <option value="">Todas as mesas</option>
+                <option v-for="l in ultimasPorMesa" :key="l.mesa_id" :value="String(l.mesa_id)">{{ obterIdentificacaoMesa(l.mesa_id) }}</option>
+              </select>
             </div>
-            <div class="kpi-info">
-              <span class="kpi-label">Umidade Média</span>
-              <strong class="kpi-valor">
-                {{ mediasCalculadas.umidade !== null ? `${mediasCalculadas.umidade}%` : '--' }}
-              </strong>
-              <span class="kpi-sub">Última leitura de {{ ultimasPorMesa.length }} mesa(s)</span>
+          </header>
+          <GraficoTendencia
+            :series="seriesTendencia"
+            :faixa="faixaTendencia"
+            :unidade="PARAMETROS[parametro].unidade"
+            :titulo="`${PARAMETROS[parametro].nome} por mesa, ${PERIODOS[periodo].nome}`"
+          />
+          <small class="nota">
+            {{ faixaTendencia
+              ? `Área sombreada: faixa ideal de ${formatarNumero(faixaTendencia.minima)} a ${formatarNumero(faixaTendencia.maxima)} ${PARAMETROS[parametro].unidade}.`
+              : 'As mesas têm faixas ideais diferentes: escolha uma mesa para ver a faixa sombreada.' }}
+          </small>
+        </section>
+
+        <section class="historico">
+          <div class="toolbar-historico">
+            <h3><span class="material-symbols-outlined">history</span>Histórico de leituras</h3>
+            <div class="filtros">
+              <select v-model="filtrosHistorico.mesa" class="select-filtro" aria-label="Filtrar histórico por mesa">
+                <option value="">Todas as mesas</option>
+                <option v-for="l in ultimasPorMesa" :key="l.mesa_id" :value="String(l.mesa_id)">{{ obterIdentificacaoMesa(l.mesa_id) }}</option>
+              </select>
+              <select v-model="filtrosHistorico.situacao" class="select-filtro" aria-label="Filtrar histórico por situação">
+                <option value="">Qualquer situação</option>
+                <option v-for="(rotulo, chave) in ROTULOS_STATUS" :key="chave" :value="chave">{{ rotulo }}</option>
+              </select>
             </div>
           </div>
 
-          <div class="kpi-card">
-            <div class="kpi-icon lum">
-              <span class="material-symbols-outlined">light_mode</span>
-            </div>
-            <div class="kpi-info">
-              <span class="kpi-label">Luminosidade Média</span>
-              <strong class="kpi-valor">
-                {{ mediasCalculadas.luminosidade !== null ? `${mediasCalculadas.luminosidade} Lux` : '--' }}
-              </strong>
-              <span class="kpi-sub">Última leitura de {{ ultimasPorMesa.length }} mesa(s)</span>
-            </div>
-          </div>
-
-          <div class="kpi-card">
-            <div class="kpi-icon vent">
-              <span class="material-symbols-outlined">air</span>
-            </div>
-            <div class="kpi-info">
-              <span class="kpi-label">Ventilação Média</span>
-              <strong class="kpi-valor">
-                {{ mediasCalculadas.ventilacao !== null ? `${mediasCalculadas.ventilacao}%` : '--' }}
-              </strong>
-              <span class="kpi-sub">Última leitura de {{ ultimasPorMesa.length }} mesa(s)</span>
-            </div>
-          </div>
-        </div>
-
-        <div class="tabela-card">
-          <div class="tabela-header">
-            <h3>Leituras Recentes de Clima</h3>
-            <span class="badge-total">{{ leiturasFiltradas.length }} registros</span>
-          </div>
-
-          <div class="tabela-responsive">
-            <table class="tabela-dados">
+          <div class="tabela-card">
+            <table v-if="historicoFiltrado.length" class="tabela-padrao">
               <thead>
                 <tr>
                   <th>Data / Hora</th>
@@ -102,65 +118,73 @@
                   <th>Estufa</th>
                   <th>Temperatura</th>
                   <th>Umidade</th>
+                  <th>Solo</th>
                   <th>Luminosidade</th>
                   <th>Ventilação</th>
-                  <th>Solo</th>
-                  <th>Status Climático</th>
-                  <th>Obs.</th>
+                  <th>Situação</th>
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="item in leiturasFiltradas" :key="item.id">
-                  <td class="font-mono">{{ formatarDataHora(item.data_registro) }}</td>
+                <tr v-for="item in historicoPagina" :key="item.id">
+                  <td class="sem-quebra">{{ formatarDataHora(item.data_registro) }}</td>
                   <td class="font-destaque">{{ obterIdentificacaoMesa(item.mesa_id) }}</td>
                   <td>{{ obterNomeEstufaPorMesa(item.mesa_id) }}</td>
-                  <td>{{ parseNumero(item.temperatura).toFixed(1) }} °C</td>
-                  <td>{{ parseNumero(item.umidade).toFixed(1) }} %</td>
-                  <td>{{ parseNumero(item.luminosidade).toFixed(0) }} Lux</td>
-                  <td>{{ parseNumero(item.ventilacao).toFixed(0) }} %</td>
+                  <td class="sem-quebra">{{ parseNumero(item.temperatura).toFixed(1) }} °C</td>
+                  <td class="sem-quebra">{{ parseNumero(item.umidade).toFixed(1) }} %</td>
                   <td class="sem-quebra">{{ item.umidade_solo !== null ? `${parseNumero(item.umidade_solo).toFixed(1)} %` : '-' }}</td>
+                  <td class="sem-quebra">{{ parseNumero(item.luminosidade).toFixed(0) }} lux</td>
+                  <td class="sem-quebra">{{ parseNumero(item.ventilacao).toFixed(0) }} %</td>
                   <td>
-                    <span
-                      :class="['badge-status', `status-${classeStatus(item)}`]"
-                      :title="parametrosForaDaFaixa(item)"
-                    >
+                    <span :class="['badge', CLASSES_BADGE[item.avaliacao?.status] || 'badge-neutro']" :title="parametrosForaDaFaixa(item)">
                       {{ rotuloStatus(item) }}
                     </span>
-                    <span v-if="item.avaliacao?.limite_padrao" class="tag-padrao" title="Mesa sem cultura em cultivo">
-                      limite padrão
-                    </span>
-                  </td>
-                  <td class="col-obs">{{ item.observacoes || '-' }}</td>
-                </tr>
-
-                <tr v-if="leiturasFiltradas.length === 0">
-                  <td colspan="10" class="empty-row">
-                    Nenhum registro climático encontrado para os filtros selecionados.
                   </td>
                 </tr>
               </tbody>
             </table>
+            <EstadoVazio v-else compacto icone="history" texto="Nenhuma leitura com esses filtros." />
+
+            <div v-if="totalPaginas > 1" class="paginacao">
+              <span>Página {{ pagina }} de {{ totalPaginas }} ({{ historicoFiltrado.length }} leituras)</span>
+              <div>
+                <button type="button" class="btn-outline" :disabled="pagina === 1" @click="pagina--">Anterior</button>
+                <button type="button" class="btn-outline" :disabled="pagina === totalPaginas" @click="pagina++">Próxima</button>
+              </div>
+            </div>
           </div>
-        </div>
-      </div>
+        </section>
+      </template>
     </div>
-  </div>
   </PageLayout>
 </template>
 
 <script setup>
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import BotaoExportarCsv from '@/components/BotaoExportarCsv.vue'
-import EstadoCarregamento from '@/components/EstadoCarregamento.vue'
-import { ref, computed, onMounted } from 'vue'
-import PageLayout from '@/components/PageLayout.vue'
 import ErroCarregamento from '@/components/ErroCarregamento.vue'
+import EstadoCarregamento from '@/components/EstadoCarregamento.vue'
+import EstadoVazio from '@/components/EstadoVazio.vue'
+import PageLayout from '@/components/PageLayout.vue'
+import CartaoMesaSensor from '@/components/sensores/CartaoMesaSensor.vue'
+import GraficoTendencia from '@/components/sensores/GraficoTendencia.vue'
 import climaService from '@/services/climaService'
 import { csv } from '@/services/exportarCsv'
 import estruturaService from '@/services/estruturaService'
 import { formatarDataHora, mensagemDeErro, parseNumero, rotuloPorId } from '@/services/apiHelpers'
+import { tempoRelativo } from '@/services/sensores'
 import { useToastStore } from '@/stores/toast'
 
 const toastStore = useToastStore()
+
+const PARAMETROS = {
+  temperatura: { nome: 'Temperatura', unidade: '°C' },
+  umidade: { nome: 'Umidade do ar', unidade: '%' },
+  umidade_solo: { nome: 'Umidade do solo', unidade: '%' },
+}
+const PERIODOS = { dia: { nome: '24 h', horas: 24 }, semana: { nome: '7 dias', horas: 168 } }
+const CORES = ['#3a5a40', '#bc6c25', '#0288d1', '#8e6c8a', '#7a8b2f', '#c0392b', '#16808a', '#a0522d', '#5d6d7e']
+const CLASSES_BADGE = { normal: 'badge-good', atencao: 'badge-low', critico: 'badge-out' }
+const POR_PAGINA = 25
 
 const leiturasClima = ref([])
 const mesas = ref([])
@@ -169,6 +193,11 @@ const estufas = ref([])
 const carregando = ref(false)
 const erroCarregamento = ref('')
 const filtroEstufaId = ref('')
+const parametro = ref('temperatura')
+const periodo = ref('dia')
+const mesaTendencia = ref('')
+const filtrosHistorico = reactive({ mesa: '', situacao: '' })
+const pagina = ref(1)
 
 async function carregarDados() {
   carregando.value = true
@@ -200,14 +229,17 @@ function obterNomeEstufaPorMesa(mesaId) {
   return 'Sem Estufa'
 }
 
+const formatarNumero = (v) => Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 1 })
+const instante = (leitura) => new Date(leitura.data_registro).getTime()
+
+const mesasDoFiltro = computed(() => (filtroEstufaId.value
+  ? mesas.value.filter((m) => Number(m.estufa) === Number(filtroEstufaId.value))
+  : mesas.value))
+
 const leiturasFiltradas = computed(() => {
   if (!filtroEstufaId.value) return leiturasClima.value
-
-  const idEstufaNum = Number(filtroEstufaId.value)
-  return leiturasClima.value.filter((leitura) => {
-    const m = mesas.value.find((item) => item.id === leitura.mesa_id)
-    return m && Number(m.estufa) === idEstufaNum
-  })
+  const ids = new Set(mesasDoFiltro.value.map((m) => m.id))
+  return leiturasClima.value.filter((leitura) => ids.has(leitura.mesa_id))
 })
 
 const ultimasPorMesa = computed(() => {
@@ -219,30 +251,78 @@ const ultimasPorMesa = computed(() => {
   })
 })
 
-const mediasCalculadas = computed(() => {
-  const lista = ultimasPorMesa.value
-  if (lista.length === 0) {
-    return { temperatura: null, umidade: null, luminosidade: null, ventilacao: null }
-  }
+const referencia = computed(() => (leiturasFiltradas.value.length ? instante(leiturasFiltradas.value[0]) : Date.now()))
 
-  const totais = lista.reduce(
-    (acc, item) => {
-      acc.temp += parseNumero(item.temperatura)
-      acc.umid += parseNumero(item.umidade)
-      acc.lum += parseNumero(item.luminosidade)
-      acc.vent += parseNumero(item.ventilacao)
-      return acc
-    },
-    { temp: 0, umid: 0, lum: 0, vent: 0 },
-  )
+const historicoPorMesa = computed(() => {
+  const inicio = referencia.value - 24 * 3600e3
+  const mapa = new Map()
+  leiturasFiltradas.value.forEach((l) => {
+    if (instante(l) < inicio) return
+    if (!mapa.has(l.mesa_id)) mapa.set(l.mesa_id, [])
+    mapa.get(l.mesa_id).unshift(l)
+  })
+  return mapa
+})
 
-  const qtd = lista.length
-  return {
-    temperatura: (totais.temp / qtd).toFixed(1),
-    umidade: (totais.umid / qtd).toFixed(1),
-    luminosidade: Math.round(totais.lum / qtd),
-    ventilacao: (totais.vent / qtd).toFixed(1),
-  }
+const porEstufa = computed(() => {
+  const grupos = new Map()
+  const ordenadas = [...ultimasPorMesa.value].sort((a, b) =>
+    obterIdentificacaoMesa(a.mesa_id).localeCompare(obterIdentificacaoMesa(b.mesa_id), 'pt-BR', { numeric: true }))
+  ordenadas.forEach((l) => {
+    const estufa = obterNomeEstufaPorMesa(l.mesa_id)
+    if (!grupos.has(estufa)) grupos.set(estufa, [])
+    grupos.get(estufa).push(l)
+  })
+  return [...grupos.entries()]
+    .sort(([a], [b]) => a.localeCompare(b, 'pt-BR'))
+    .map(([estufa, leituras]) => ({ estufa, leituras }))
+})
+
+const contagem = computed(() => {
+  const total = { normal: 0, atencao: 0, critico: 0 }
+  ultimasPorMesa.value.forEach((l) => { total[l.avaliacao?.status || 'normal'] += 1 })
+  return total
+})
+
+const mesasDaTendencia = computed(() => (mesaTendencia.value
+  ? ultimasPorMesa.value.filter((l) => String(l.mesa_id) === mesaTendencia.value)
+  : ultimasPorMesa.value))
+
+const seriesTendencia = computed(() => {
+  const inicio = referencia.value - PERIODOS[periodo.value].horas * 3600e3
+  const indice = new Map(ultimasPorMesa.value.map((l, i) => [l.mesa_id, i]))
+  return mesasDaTendencia.value.map((ultima) => ({
+    label: obterIdentificacaoMesa(ultima.mesa_id),
+    cor: CORES[indice.get(ultima.mesa_id) % CORES.length],
+    pontos: leiturasFiltradas.value
+      .filter((l) => l.mesa_id === ultima.mesa_id && instante(l) >= inicio && l[parametro.value] !== null)
+      .map((l) => ({ x: instante(l), y: parseNumero(l[parametro.value]) }))
+      .reverse(),
+  }))
+})
+
+const faixaTendencia = computed(() => {
+  const faixas = mesasDaTendencia.value.map((l) => l.avaliacao?.faixa?.[parametro.value]).filter(Boolean)
+  if (!faixas.length) return null
+  const [primeira] = faixas
+  return faixas.every((f) => f.minima === primeira.minima && f.maxima === primeira.maxima) ? primeira : null
+})
+
+const historicoFiltrado = computed(() => leiturasFiltradas.value.filter((l) =>
+  (!filtrosHistorico.mesa || String(l.mesa_id) === filtrosHistorico.mesa)
+  && (!filtrosHistorico.situacao || l.avaliacao?.status === filtrosHistorico.situacao)))
+
+const totalPaginas = computed(() => Math.max(Math.ceil(historicoFiltrado.value.length / POR_PAGINA), 1))
+
+const historicoPagina = computed(() => {
+  const inicio = (pagina.value - 1) * POR_PAGINA
+  return historicoFiltrado.value.slice(inicio, inicio + POR_PAGINA)
+})
+
+watch([filtroEstufaId, () => filtrosHistorico.mesa, () => filtrosHistorico.situacao], () => { pagina.value = 1 })
+watch(filtroEstufaId, () => {
+  mesaTendencia.value = ''
+  filtrosHistorico.mesa = ''
 })
 
 function media(valores) {
@@ -322,11 +402,6 @@ function rotuloStatus(leitura) {
   return ROTULOS_STATUS[leitura.avaliacao?.status] || '-'
 }
 
-function classeStatus(leitura) {
-  const status = leitura.avaliacao?.status
-  return status === 'normal' ? 'normal' : status === 'critico' ? 'critico' : 'alerta'
-}
-
 function parametrosForaDaFaixa(leitura) {
   const parametros = leitura.avaliacao?.parametros || []
   return parametros.length ? `Fora da faixa: ${parametros.map((p) => NOMES_PARAMETRO[p] || p).join(', ')}` : ''
@@ -338,219 +413,192 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.sensores-container {
-  margin-top: 1.5rem;
+.sensores {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
 }
 
-.toolbar-sensores {
+.btn-com-icone {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+}
+
+.visao-geral {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 1rem;
+  padding: 1rem 1.25rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+}
+
+.bloco {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.bloco small,
+.rotulo,
+.nota {
+  color: var(--color-text-muted);
+  font-size: 0.82rem;
+}
+
+.rotulo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-weight: 600;
+}
+
+.rotulo .material-symbols-outlined,
+h3 .material-symbols-outlined {
+  font-size: 1.1rem;
+}
+
+.numero {
+  font-size: 1.5rem;
+  color: var(--primary-dark, var(--primary-green));
+}
+
+.numero small {
+  font-size: 0.9rem;
+  font-weight: 400;
+  color: var(--color-text-muted);
+}
+
+.contagem {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.contador {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.3rem;
+  padding: 0.25rem 0.6rem;
+  border-radius: 10px;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.contador strong {
+  font-size: 1.3rem;
+}
+
+.contador.normal { background: var(--color-success-bg); color: var(--color-success); }
+.contador.atencao { background: var(--color-warning-bg); color: var(--color-warning); }
+.contador.critico { background: var(--color-danger-bg); color: var(--color-danger); }
+
+.select-filtro {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background-color: var(--color-surface);
+  font-size: 0.875rem;
+}
+
+h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0 0 0.75rem;
+}
+
+.grade-mesas {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  gap: 1rem;
+}
+
+.painel {
+  padding: 1rem 1.25rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+}
+
+.painel-topo,
+.toolbar-historico {
   display: flex;
   justify-content: space-between;
   align-items: center;
   flex-wrap: wrap;
-  gap: 1rem;
-  margin-bottom: 1.5rem;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
 }
 
-.filtros-wrapper {
-  display: flex;
-  gap: 1rem;
-}
-
-.filtro-item {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  font-size: 0.875rem;
-  color: var(--color-text-muted, #64748b);
-}
-
-.select-filtro {
-  padding: 0.5rem 0.75rem;
-  border: 1px solid var(--color-border, #e2e8f0);
-  border-radius: var(--radius-md, 8px);
-  background-color: var(--color-surface, #ffffff);
-  font-size: 0.875rem;
-}
-
-.btn-atualizar {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  background-color: var(--color-surface, #ffffff);
-  border: 1px solid var(--color-border, #e2e8f0);
-  padding: 0.5rem 1rem;
-  border-radius: var(--radius-md, 8px);
-  font-size: 0.875rem;
-  font-weight: 500;
-  cursor: pointer;
-  transition: background-color 0.2s;
-}
-
-.btn-atualizar:hover {
-  background-color: var(--color-background, #f8fafc);
-}
-
-.kpis-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 1.25rem;
-  margin-bottom: 1.5rem;
-}
-
-.kpi-card {
-  background: var(--color-surface, #ffffff);
-  border: 1px solid var(--color-border, #e2e8f0);
-  border-radius: var(--radius-lg, 12px);
-  padding: 1.25rem;
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-}
-
-.kpi-icon {
-  width: 48px;
-  height: 48px;
-  border-radius: var(--radius-md, 8px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.kpi-icon.temp {
-  background: rgba(239, 68, 68, 0.1);
-  color: #ef4444;
-}
-
-.kpi-icon.umid {
-  background: rgba(2, 136, 209, 0.1);
-  color: #0288d1;
-}
-
-.kpi-icon.lum {
-  background: rgba(245, 158, 11, 0.1);
-  color: #f59e0b;
-}
-
-.kpi-icon.vent {
-  background: rgba(16, 185, 129, 0.1);
-  color: #10b981;
-}
-
-.kpi-info {
-  display: flex;
-  flex-direction: column;
-}
-
-.kpi-label {
-  font-size: 0.75rem;
-  text-transform: uppercase;
-  color: var(--color-text-muted, #64748b);
-  font-weight: 600;
-}
-
-.kpi-valor {
-  font-size: 1.35rem;
-  color: var(--color-text, #1e293b);
-  font-weight: 700;
-  margin: 0.15rem 0;
-}
-
-.kpi-sub {
-  font-size: 0.7rem;
-  color: var(--color-text-muted, #94a3b8);
-}
-
-.tabela-header {
-  padding: 1.25rem;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  border-bottom: 1px solid var(--color-border, #e2e8f0);
-}
-
-.tabela-header h3 {
+.painel-topo h3,
+.toolbar-historico h3 {
   margin: 0;
-  font-size: 1.1rem;
 }
 
-.badge-total {
-  font-size: 0.75rem;
-  padding: 0.25rem 0.5rem;
-  background: var(--color-background, #f8fafc);
-  border-radius: var(--radius-sm, 6px);
-  color: var(--color-text-muted, #64748b);
+.controles,
+.filtros {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
 }
 
-.tabela-responsive {
-  overflow-x: auto;
+.seletor {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.06);
 }
 
-.tabela-dados {
-  width: 100%;
-  border-collapse: collapse;
-  text-align: left;
-  font-size: 0.875rem;
-}
-
-.tabela-dados th {
-  padding: 0.85rem 1rem;
-  background-color: var(--color-background, #f8fafc);
-  color: var(--color-text-muted, #64748b);
+.seletor button {
+  padding: 0.4rem 0.8rem;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--color-text-muted);
   font-weight: 600;
-  border-bottom: 1px solid var(--color-border, #e2e8f0);
+  font-size: 0.85rem;
+  cursor: pointer;
 }
 
-.tabela-dados td {
-  padding: 0.85rem 1rem;
-  border-bottom: 1px solid var(--color-border, #e2e8f0);
-  color: var(--color-text, #1e293b);
+.seletor button.ativo {
+  background: var(--color-surface);
+  color: var(--primary-green);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+  cursor: default;
 }
 
-.col-obs {
-  max-width: 180px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.badge-status {
-  display: inline-block;
-  padding: 0.2rem 0.5rem;
-  border-radius: 9999px;
-  font-size: 0.75rem;
-  font-weight: 600;
-}
-
-.badge-status.status-normal {
-  background-color: rgba(46, 125, 50, 0.12);
-  color: #2e7d32;
-}
-
-.badge-status.status-alerta {
-  background-color: rgba(217, 119, 6, 0.14);
-  color: #b45309;
-}
-
-.badge-status.status-critico {
-  background-color: rgba(239, 68, 68, 0.12);
-  color: #dc2626;
+.nota {
+  display: block;
+  margin-top: 0.5rem;
 }
 
 .sem-quebra {
   white-space: nowrap;
 }
 
-.tag-padrao {
-  display: inline-block;
-  font-size: 0.65rem;
-  color: var(--color-text-muted, #94a3b8);
-  margin-left: 0.35rem;
-  font-style: italic;
+.paginacao {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  border-top: 1px solid var(--color-border);
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
 }
 
-.empty-row {
-  text-align: center;
-  padding: 2.5rem !important;
-  color: var(--color-text-muted, #64748b);
+.paginacao div {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.paginacao button {
+  padding: 0.35rem 0.8rem;
 }
 </style>
